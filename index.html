@@ -320,6 +320,8 @@ input[type=number]{font-family:var(--f-mono)}
 .skbar input[type=color]{width:38px;height:34px;padding:2px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--surface)}
 .skwrap{position:relative;border:1px solid var(--line-2);border-radius:var(--r);background:#fff;overflow:hidden;touch-action:none;display:flex;justify-content:center}
 .skwrap canvas{display:block;height:min(calc(100vh - 290px),calc((100vw - 90px)*2/3));width:auto;max-width:100%;aspect-ratio:3/2;cursor:crosshair;touch-action:none}
+.zonas{display:grid;gap:6px}.zrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:6px;align-items:center}.zrow.zh span{font-size:12px;color:var(--ink-3);font-weight:600}.zrow input{min-height:34px}.zrows{display:grid;gap:6px}
+.ue small.zlab{display:block;font-family:inherit;font-size:11px;font-weight:500;color:var(--ink-3);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mkwrap{position:relative;border:1px solid var(--line-2);border-radius:var(--r);background:#1d2023;overflow:hidden;touch-action:none;display:flex;justify-content:center;align-items:center}
 .mkwrap canvas{display:block;max-width:100%;max-height:calc(100vh - 300px);width:auto;height:auto;cursor:crosshair;touch-action:none}
 .mkwrap input.ov{position:absolute;min-height:0;width:200px;padding:2px 4px;background:#fffbe0;color:#000;border:1px solid #888;border-radius:2px}
@@ -640,9 +642,9 @@ function newProject(name, example) {
   };
 }
 // Selector del formato de numeración de las fichas (se usa en «Nuevo proyecto» y en «Proyecto y datos»).
-const UE_DIG_OPTS = [['0', '1, 2, 3… (sin ceros)'], ['3', '001, 002, 003…'], ['4', '0001, 0002, 0003…'], ['5', '00001, 00002…']];
+const UE_DIG_OPTS = [['0', '1, 2, 3… (sin ceros)'], ['3', '001, 002, 003…'], ['4', '0001, 0002, 0003…'], ['5', '00001, 00002…'], ['5p', '00.001, 10.000… (con punto)']];
 function ueDigSelect(id, val, attrs = '') {
-  val = String(parseInt(val, 10) || 0);
+  val = val === '5p' ? '5p' : String(parseInt(val, 10) || 0);
   return `<label class="fld" for="${id}"><span class="lb">Numeración de las fichas</span><select id="${id}" ${attrs}>${UE_DIG_OPTS.map(([v, l]) => `<option value="${v}" ${v === val ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="hint">Cómo se muestran e imprimen los números de UE y de cata.</span></label>`;
 }
 
@@ -867,10 +869,58 @@ function nextCata(p) { return Math.max(0, ...p.records.filter(r => r.type === 'm
 // Números de ficha (UE y cata): se guardan como números y se muestran con ceros a la
 // izquierda si el proyecto lo pide (p. ej. 0001). Ajustes en «Proyecto y datos».
 const ueDig = p => { p = p || P(); return Math.max(0, Math.min(6, parseInt(p && p.meta && p.meta.ueDigitos, 10) || 0)); };
-const ueIni = p => Math.max(1, parseInt(p && p.meta && p.meta.ueInicio, 10) || 1);
-const fu = (n, p) => n == null || n === '' ? '' : (/^\d+$/.test(String(n)) ? String(n).padStart(ueDig(p), '0') : String(n));
+const ueIni = p => Math.max(1, parseInt(String(p && p.meta && p.meta.ueInicio || '').replace(/\./g, ''), 10) || 1);
+// Formato «00.001»: 5 cifras con punto de millares (opción '5p' de la numeración).
+const ueDot = p => { p = p || P(); return !!(p && p.meta && p.meta.ueDigitos === '5p'); };
+const grpDots = s => String(s).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const fu = (n, p) => n == null || n === '' ? '' : (/^\d+$/.test(String(n)) ? (ueDot(p) ? grpDots(String(n).padStart(5, '0')) : String(n).padStart(ueDig(p), '0')) : String(n));
+// Catas murarias: con el formato con punto se muestran con 3 cifras (CM 001), no como UE.
+const fcm = (n, p) => (ueDot(p) && /^\d+$/.test(String(n == null ? '' : n))) ? String(n).padStart(3, '0') : fu(n, p);
+// Lee un número de UE escrito por el usuario aceptando el punto de millares («10.000» → 10000).
+const ueNumIn = v => parseInt(String(v == null ? '' : v).trim().replace(/\./g, ''), 10);
+
+/* Zonas de numeración (opcional): rangos de UE por planta, sector, sondeo… definidos en el proyecto
+   (meta.zonas = [{ n: 'Planta baja', d: 1, h: 999 }, …]). Cada zona tiene su propia secuencia. */
+function zonas(p) {
+  p = p || P(); const z = p && p.meta && Array.isArray(p.meta.zonas) ? p.meta.zonas : [];
+  return z.filter(x => x && x.n && x.d > 0 && x.h >= x.d).slice().sort((a, b) => a.d - b.d);
+}
+const zonaOf = (p, n) => (n == null ? null : zonas(p).find(z => n >= z.d && n <= z.h) || null);
+const zFmt = n => grpDots(String(n).padStart(5, '0'));
+// Siguiente número libre de una zona: el siguiente al mayor usado; si se ha llegado al final, el primer hueco; null si está llena.
+function nextInZone(used, z) {
+  let m = z.d - 1; used.forEach(u => { if (u >= z.d && u <= z.h && u > m) m = u; });
+  if (m + 1 <= z.h) return m + 1;
+  for (let i = z.d; i <= z.h; i++) if (!used.has(i)) return i;
+  return null;
+}
+const usedUESet = p => new Set(p.records.filter(r => r.type !== 'muraria' && r.ue != null).map(r => r.ue));
+const zonaKey = p => 'reg-zona-' + p.id;
+const ZONAS_EJEMPLO = [{ n: 'Planta baja', d: 1, h: 999 }, { n: 'Planta primera', d: 10000, h: 10999 }, { n: 'Planta segunda', d: 20000, h: 20999 }];
+// Editor de zonas (en «Nuevo proyecto» y en «Proyecto y datos»).
+function zonasEditor(list, withSave) {
+  const row = z => `<div class="zrow"><input type="text" data-zn value="${esc(z ? z.n : '')}" placeholder="Planta baja, Sector A…" aria-label="Nombre de la zona"><input type="text" data-zd inputmode="numeric" value="${z ? zFmt(z.d) : ''}" placeholder="00.001" aria-label="Primera UE de la zona"><input type="text" data-zh inputmode="numeric" value="${z ? zFmt(z.h) : ''}" placeholder="00.999" aria-label="Última UE de la zona"><button type="button" class="btn s g ic" data-act="zdel" aria-label="Quitar zona" title="Quitar zona">${ic('x', 14)}</button></div>`;
+  return `<div class="zonas"><div class="zrow zh"><span>Zona</span><span>Desde UE</span><span>Hasta UE</span><span></span></div><div class="zrows">${(list && list.length ? list : []).map(row).join('')}</div>
+    <div class="row" style="gap:6px;margin-top:6px"><button type="button" class="btn s" data-act="zadd">${ic('plus', 14)}Añadir zona</button><button type="button" class="btn s g" data-act="zejemplo">Ejemplo: plantas de un edificio</button>${withSave ? `<button type="button" class="btn s p" data-act="zsave">Guardar zonas</button>` : ''}</div></div>`;
+}
+function readZonas(box) {
+  const out = [], errs = [];
+  $$('.zrow:not(.zh)', box).forEach((rw, k) => {
+    const n = $('[data-zn]', rw).value.trim(), ds = $('[data-zd]', rw).value.trim(), hs = $('[data-zh]', rw).value.trim();
+    if (!n && !ds && !hs) return;
+    const d = ueNumIn(ds), h = ueNumIn(hs);
+    if (!n) errs.push(`A la zona ${k + 1} le falta el nombre.`);
+    else if (!(d > 0) || !(h > 0)) errs.push(`«${n}»: escriba la primera y la última UE (por ejemplo 00.001 y 00.999).`);
+    else if (d > h) errs.push(`«${n}»: la primera UE es mayor que la última.`);
+    else out.push({ n, d, h });
+  });
+  const names = new Set(); out.forEach(z => { if (names.has(z.n.toLowerCase())) errs.push(`Hay dos zonas llamadas «${z.n}».`); names.add(z.n.toLowerCase()); });
+  const s = out.slice().sort((a, b) => a.d - b.d);
+  for (let i = 1; i < s.length; i++) if (s[i].d <= s[i - 1].h) errs.push(`«${s[i - 1].n}» y «${s[i].n}» se solapan: un mismo número no puede estar en dos zonas.`);
+  return { list: s, errs };
+}
 const fuDoc = (n, w) => ueDig() ? fu(n) : String(n).padStart(w, '0');
-const recKey = r => r.type === 'muraria' ? 'CM ' + (r.num != null ? fu(r.num) : '?') : (r.ue != null ? fu(r.ue) : '—');
+const recKey = r => r.type === 'muraria' ? 'CM ' + (r.num != null ? fcm(r.num) : '?') : (r.ue != null ? fu(r.ue) : '—');
 const recSort = r => r.type === 'muraria' ? 1e6 + (r.num || 0) : (r.ue ?? 1e9);
 
 function newRecord(type, p) {
@@ -948,7 +998,7 @@ function removeRecord(p, rec, stripRefs) {
 }
 function cloneRecord(p, rec) {
   const c = clone(rec); c.id = uid('r'); c.createdAt = c.updatedAt = Date.now(); c.status = 'borrador';
-  if (c.type === 'muraria') c.num = nextCata(p); else { c.ue = nextUE(p); c.rel = emptyRel(); }
+  if (c.type === 'muraria') c.num = nextCata(p); else { const z = zonaOf(p, rec.ue); const zn = z ? nextInZone(usedUESet(p), z) : null; c.ue = zn != null ? zn : nextUE(p); c.rel = emptyRel(); }
   return c;
 }
 
@@ -1180,6 +1230,7 @@ function chipsInner(arr, p) {
 function parseUEs(txt) {
   const out = [];
   String(txt).split(/[\s,;]+/).filter(Boolean).forEach(t => {
+    t = t.replace(/\./g, ''); // «10.000» → 10000 (formato con punto de millares)
     const m = /^(\d+)\s*[-–]\s*(\d+)$/.exec(t);
     if (m) { let a = +m[1], b = +m[2]; if (a > b) [a, b] = [b, a]; if (b - a <= 200) for (let i = a; i <= b; i++) out.push(i); }
     else if (/^\d+$/.test(t)) out.push(+t);
@@ -1563,13 +1614,24 @@ function analyze(p) {
     if (ra && rb && ra[1] < rb[0]) add('warn', 'chron', `UE ${fu(a)} (${A.datacion}) está por encima de UE ${fu(b)} (${B.datacion}) pero su datación provisional es más antigua. Puede haber material residual o un error en las relaciones.`, A, { act: 'goue', label: 'Revisar', n: a });
   }));
   // huecos en la numeración
-  if (recs.length > 2) { const used = new Set(recs.map(r => r.ue)); const mx = Math.max(...used); const gaps = []; const ini = ueIni(p); for (let i = ini; i < mx; i++) if (!used.has(i)) gaps.push(i); if (gaps.length && gaps.length <= 40) add('info', 'gaps', `Faltan números de UE en la secuencia: ${compress(gaps)}.`); else if (gaps.length) add('info', 'gaps', `Hay ${gaps.length} números de UE sin ficha entre ${fu(ini)} y ${fu(mx)}.`); }
+  const zsA = zonas(p);
+  if (zsA.length) {
+    // Con zonas: huecos dentro de cada zona (hasta su UE más alta), UE fuera de las zonas y zonas casi llenas.
+    const used = new Set(recs.map(r => r.ue));
+    zsA.forEach(z => {
+      const inZ = [...used].filter(u => u >= z.d && u <= z.h); if (!inZ.length) return; const mx = Math.max(...inZ);
+      const gaps = []; for (let i = z.d; i < mx; i++) if (!used.has(i)) gaps.push(i);
+      if (gaps.length && gaps.length <= 40) add('info', 'gaps', `Zona «${z.n}»: faltan números de UE en la secuencia: ${gaps.map(g => fu(g)).join(', ')}.`); else if (gaps.length) add('info', 'gaps', `Zona «${z.n}»: hay ${gaps.length} números de UE sin ficha entre ${fu(z.d)} y ${fu(mx)}.`);
+      const libres = (z.h - z.d + 1) - inZ.length; if (libres <= Math.max(5, (z.h - z.d + 1) * .1)) add('warn', 'zfull', libres ? `La zona «${z.n}» está casi completa: quedan ${libres} números libres (hasta la UE ${fu(z.h)}).` : `La zona «${z.n}» está completa (de la UE ${fu(z.d)} a la ${fu(z.h)}). Amplíela en «Proyecto y datos» si hacen falta más fichas.`);
+    });
+    recs.filter(r => !zonaOf(p, r.ue)).forEach(r => add('warn', 'zout', `La UE ${fu(r.ue)} no está en ninguna zona de numeración (${zsA.map(z => `${z.n}: ${fu(z.d)}–${fu(z.h)}`).join('; ')}).`, r, { act: 'goue', label: 'Revisar', n: r.ue }));
+  } else if (recs.length > 2) { const used = new Set(recs.map(r => r.ue)); const mx = Math.max(...used); const gaps = []; const ini = ueIni(p); for (let i = ini; i < mx; i++) if (!used.has(i)) gaps.push(i); if (gaps.length && gaps.length <= 40) add('info', 'gaps', `Faltan números de UE en la secuencia: ${compress(gaps)}.`); else if (gaps.length) add('info', 'gaps', `Hay ${gaps.length} números de UE sin ficha entre ${fu(ini)} y ${fu(mx)}.`); }
   // catas con UE inexistentes
-  p.records.filter(r => r.type === 'muraria').forEach(c => c.ues.forEach(n => { if (!idx.get(n)) add('info', 'cataue', `La cata muraria ${fu(c.num)} cita la UE ${fu(n)}, que no tiene ficha.`, c); }));
+  p.records.filter(r => r.type === 'muraria').forEach(c => c.ues.forEach(n => { if (!idx.get(n)) add('info', 'cataue', `La cata muraria ${fcm(c.num)} cita la UE ${fu(n)}, que no tiene ficha.`, c); }));
   // esqueletos: UE de la fosa y del relleno sin ficha
   recs.filter(r => r.type === 'esqueleto').forEach(r => [['ueFosa', 'fosa'], ['ueRelleno', 'relleno'], ['ueOtras', 'asociada']].forEach(([k, l]) => r.esq.ctx[k].forEach(n => { if (n === r.ue) add('err', 'self', `La UE ${fu(r.ue)} figura como su propia ${l}.`, r); else if (!idx.get(n)) add('info', 'esque', `La UE ${fu(n)} (${l} del esqueleto UE ${fu(r.ue)}) todavía no tiene ficha.`, r, { act: 'newue', label: 'Crear ficha', n }); })));
   // fichas incompletas (resumen)
-  p.records.forEach(r => { const c = completeness(r); if (r.status !== 'borrador' && c.pct < 70) add('warn', 'incomp', `${r.type !== 'muraria' ? 'UE ' + fu(r.ue) : 'Cata ' + fu(r.num)} está marcada como «${ESTADOS[r.status].toLowerCase()}» pero solo tiene un ${c.pct}% de campos clave rellenos.`, r); });
+  p.records.forEach(r => { const c = completeness(r); if (r.status !== 'borrador' && c.pct < 70) add('warn', 'incomp', `${r.type !== 'muraria' ? 'UE ' + fu(r.ue) : 'Cata ' + fcm(r.num)} está marcada como «${ESTADOS[r.status].toLowerCase()}» pero solo tiene un ${c.pct}% de campos clave rellenos.`, r); });
   const order = { err: 0, warn: 1, info: 2 }; iss.sort((a, b) => order[a.sev] - order[b.sev]);
   const an = { iss, err: iss.filter(i => i.sev === 'err').length, warn: iss.filter(i => i.sev === 'warn').length, info: iss.filter(i => i.sev === 'info').length };
   return (p._an = an);
@@ -1663,7 +1725,7 @@ async function planZipBackup(p, mode = 'completa') {
 function backupPhotoNames(p) {
   const names = new Map(), used = new Set();
   const safe = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'sin-nombre';
-  const num = n => safe(fu(n, p));
+  const num = n => safe(fu(n, p).replace(/\./g, ''));
   const LBL = { fotos: 'foto', localizacionImg: 'localizacion', fotoPlanta: 'planta', fotoSeccion: 'seccion', harrisImg: 'harris', croquis: 'croquis', croqDisp: 'croquis_disposicion' };
   const label = path => {          // path: claves desde la ficha hasta el identificador, p. ej. ['fotos', 2, 'img']
     const mi = path.indexOf('marcas'); if (mi >= 0) return label(path.slice(0, mi)) + '_marcada'; // versión con marcas: UE_0001_foto_01_marcada
@@ -1689,7 +1751,7 @@ function backupPhotoNames(p) {
     used.add(dir + '/' + base); names.set(id, `fotos/${dir}/${base}`);
   });
   const recs = [...(p.records || [])].sort((a, b) => ((a.type === 'muraria') - (b.type === 'muraria')) || ((a.ue || a.num || 0) - (b.ue || b.num || 0)));
-  recs.forEach(r => { const pre = r.type === 'muraria' ? 'CATA_' + num(r.num) : 'UE_' + num(r.ue); assign(pre, pre, r); });
+  recs.forEach(r => { const pre = r.type === 'muraria' ? 'CATA_' + safe(fcm(r.num, p)) : 'UE_' + num(r.ue); assign(pre, pre, r); });
   (p.finds || []).forEach(f => assign(f.ue != null ? 'UE_' + num(f.ue) : 'materiales', 'MAT_' + safe(f.sigla), { fotos: f.fotos || [] }));
   (p.samples || []).forEach(s => assign(s.ue != null ? 'UE_' + num(s.ue) : 'muestras', 'MUESTRA_' + safe(s.numMuestra), s));
   assign('otras', 'proyecto', p.meta || {});
@@ -1994,7 +2056,7 @@ async function restoreFromMany(files) {
     if (s) images.push({ id, src: s, get: s.imgs.get(id) }); else missing.push(id);
   }
   images.sort((a, b) => srcs.indexOf(a.src) - srcs.indexOf(b.src)); // agrupar por archivo
-  const missRecs = missing.length ? project.records.filter(r => missing.some(id => JSON.stringify(r).includes(id))).map(r => r.type === 'muraria' ? 'Cata ' + fu(r.num, project) : 'UE ' + fu(r.ue, project)) : [];
+  const missRecs = missing.length ? project.records.filter(r => missing.some(id => JSON.stringify(r).includes(id))).map(r => r.type === 'muraria' ? 'Cata ' + fcm(r.num, project) : 'UE ' + fu(r.ue, project)) : [];
   const dates = srcs.map(s => s.exportedAt).filter(Boolean).sort();
   // Una copia en varias partes cuenta como una sola copia.
   const copias = new Map(); srcs.forEach(s => copias.set(s.setId, s.tipo));
@@ -2035,7 +2097,7 @@ const BACKUP_HELP = {
       <li>Mueva los archivos a una carpeta del proyecto (por ejemplo, <i>Copias Santa Clara</i>). Cada archivo lleva fecha y hora en el nombre (<i>…-2026-11-18-172046.zip</i>), así que no se pisan aunque haga varias copias el mismo día y llévela a un lugar seguro: ordenador, pendrive o nube.</li>
     </ol>
     <div class="help-note"><b>Importante:</b> no borre ninguna copia incremental, porque cada una lleva fotos que no están en las demás. Si hace dos incrementales seguidas, la segunda saldrá casi vacía (la primera ya llevaba las fotos): guarde las dos. Haga además una copia completa de vez en cuando (por ejemplo, una por semana).</div>
-    <div class="help-note"><b>¿Qué hay dentro del .zip?</b> Si lo descomprime, las fotos están ordenadas en una carpeta por unidad, con nombres que dicen de dónde es cada una: <i>fotos/UE_0001/UE_0001_foto_01.webp</i>, <i>UE_0001_croquis</i>, <i>UE_0001_localizacion</i>, <i>CATA_0001_planta</i> o <i>MAT_</i>(sigla)<i>_foto_01</i> para los materiales. Las fotos marcadas van además como <i>…_foto_01_marcada</i>, junto al original. No renombre ni mueva nada dentro del .zip si luego lo va a importar: guarde el archivo tal como se descargó.</div>
+    <div class="help-note"><b>¿Qué hay dentro del .zip?</b> Si lo descomprime, las fotos están ordenadas en una carpeta por unidad, con nombres que dicen de dónde es cada una: <i>fotos/UE_0001/UE_0001_foto_01.webp</i>, <i>UE_0001_croquis</i>, <i>UE_0001_localizacion</i>, <i>CATA_0001_planta</i> o <i>MAT_</i>(sigla)<i>_foto_01</i> para los materiales. Las fotos marcadas van además como <i>…_foto_01_marcada</i>, junto al original. Si el proyecto numera con punto (10.004), el nombre va sin él: <i>UE_10004_foto_01</i>. No renombre ni mueva nada dentro del .zip si luego lo va a importar: guarde el archivo tal como se descargó.</div>
     <div class="help-note"><b>¿El iPad se queda sin espacio?</b> Cuando las copias estén a salvo, use <b>«Archivar fotos ya respaldadas»</b> (en Mantenimiento): las fotos que ya están en una copia se quedan como miniatura en el dispositivo.</div>` },
   importar: { t: 'Importar', h: `
     <p style="margin:0 0 8px"><b>Para qué:</b> pasar el proyecto a otro dispositivo, o que el director reciba el trabajo diario de cada tableta.</p>
@@ -2201,7 +2263,9 @@ async function importProject(incoming, images, forceMode) {
         // Ficha nueva: verificar colisión de UE si renumberConflicts está activo
         if (renumberConflicts && r.type !== 'muraria' && r.ue != null && usedUEs.has(r.ue)) {
           const oldNum = r.ue;
-          const newNum = nextFreeUE++;
+          // Con zonas, la ficha renumerada se queda en su zona (siguiente número libre de esa zona).
+          const zM = zonaOf(exists, oldNum); const zNum = zM ? nextInZone(usedUEs, zM) : null;
+          const newNum = zNum != null ? zNum : nextFreeUE++;
           usedUEs.add(newNum);
           r.ue = newNum;
           r._notaFusion = `Renumerada desde UE ${oldNum} por colisión en fusión`;
@@ -2766,7 +2830,7 @@ async function generateTechnicalReportDOCX(p) {
       const rels = [];
       if (r.rel) REL.forEach(d => { if (r.rel[d.k] && r.rel[d.k].length) rels.push(`${d.l}: ${r.rel[d.k].map(n => fu(n)).join(', ')}`); });
       libroTable.push([
-        r.ue != null ? `UE ${fuDoc(r.ue, 3)}` : (r.num != null ? `CATA ${fu(r.num)}` : 'UE'),
+        r.ue != null ? `UE ${fuDoc(r.ue, 3)}` : (r.num != null ? `CATA ${fcm(r.num)}` : 'UE'),
         isNeg ? 'Negativa (−)' : (r.type === 'estrato' ? 'Positiva (+)' : (TIPOS[r.type] && TIPOS[r.type].label) || r.type),
         r.localizacion || r.ubicacion || '—',
         (t => t.length > 90 ? t.slice(0, 90).replace(/\s+\S*$/, '') + '…' : t)(r.interpretacion || r.descripcion || 'Sin definir'),
@@ -3338,7 +3402,7 @@ function renderTop() {
   else if (v === 'list') { t = 'Fichas'; sub = `${p.records.length} en ${p.name}`; extra = `<button class="btn p" data-act="newrec">${ic('plus')}Nueva ficha</button>`; }
   else if (v === 'finds') { t = 'Inventario de Materiales'; sub = `${(p.finds || []).length} piezas y bolsas en ${p.name}`; extra = `<button class="btn p" data-act="newfind">${ic('plus')}Nueva bolsa / pieza</button>`; }
   else if (v === 'samples') { t = 'Muestras Científicas'; sub = `${(p.samples || []).length} muestras extraídas en ${p.name}`; extra = `<button class="btn p" data-act="newsample">${ic('plus')}Nueva muestra</button>`; }
-  else if (v === 'editor') { const r = CUR(); t = r ? (r.type === 'muraria' ? `Cata muraria ${fu(r.num)}` : `UE ${fu(r.ue)}`) : 'Ficha'; sub = `${TIPOS[r ? r.type : 'estrato'].label} · ${p.name}`; extra = `<button class="btn" data-act="nav" data-view="list">${ic('back')}Fichas</button>`; }
+  else if (v === 'editor') { const r = CUR(); t = r ? (r.type === 'muraria' ? `Cata muraria ${fcm(r.num)}` : `UE ${fu(r.ue)}`) : 'Ficha'; sub = `${TIPOS[r ? r.type : 'estrato'].label} · ${p.name}`; extra = `<button class="btn" data-act="nav" data-view="list">${ic('back')}Fichas</button>`; }
   else if (v === 'harris') { t = 'Matriz de Harris'; sub = 'Generada a partir de las relaciones de las fichas'; }
   else if (v === 'check') { t = 'Control de coherencia'; sub = 'Revisión automática de relaciones y datos'; }
   else if (v === 'settings') { t = 'Proyecto y datos'; sub = 'Datos del proyecto, copias de seguridad y exportación'; }
@@ -3384,7 +3448,7 @@ function viewPanel() {
     <section class="panel"><header><h2>Copia de seguridad</h2></header><div class="bd g" style="gap:10px"><div>${p.lastBackup ? `Última copia ${ago(p.lastBackup)}.` : '<b>Todavía no hay ninguna copia.</b>'} <span class="muted">${changed} ${changed === 1 ? 'ficha modificada' : 'fichas modificadas'} desde entonces.</span></div><div class="faint" style="font-size:13px">Los datos viven en este navegador. Descargue una copia al terminar cada jornada.</div><div class="row"><button class="btn ${oldBk && recs.length ? 'p' : ''}" data-act="quickbackup">${ic('download')}Copia de seguridad</button><button class="btn" data-act="exportmemoriadocx">${ic('file')}Memoria .docx</button><button class="btn" data-act="importjson">${ic('upload')}Importar</button></div></div></section>
   </div>
   <div class="split">
-    <section class="panel"><header><h2>Últimas fichas editadas</h2><div class="sp"><button class="btn s g" data-act="nav" data-view="list">Ver todas</button></div></header>${recent.length ? `<div class="list">${recent.map(r => `<button class="it" data-act="open" data-id="${r.id}"><span class="ue t-${r.type}">${esc(recKey(r))}</span><span class="tag t-${r.type}">${TIPOS[r.type].label}</span><span class="cut" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc((r.descripcion || r.interpretacion || r.ubicacion || 'Sin descripción').slice(0, 90))}</span><span class="faint" style="font-size:12.5px">${ago(r.updatedAt)}</span></button>`).join('')}</div>` : `<div class="empty"><b>Aún no hay fichas</b>Cree la primera con «Nueva ficha».</div>`}</section>
+    <section class="panel"><header><h2>Últimas fichas editadas</h2><div class="sp"><button class="btn s g" data-act="nav" data-view="list">Ver todas</button></div></header>${recent.length ? `<div class="list">${recent.map(r => `<button class="it" data-act="open" data-id="${r.id}"><span class="ue t-${r.type}">${esc(recKey(r))}${r.type !== 'muraria' && zonas(p).length ? `<small class="zlab">${esc((zonaOf(p, r.ue) || { n: 'Fuera de zona' }).n)}</small>` : ''}</span><span class="tag t-${r.type}">${TIPOS[r.type].label}</span><span class="cut" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc((r.descripcion || r.interpretacion || r.ubicacion || 'Sin descripción').slice(0, 90))}</span><span class="faint" style="font-size:12.5px">${ago(r.updatedAt)}</span></button>`).join('')}</div>` : `<div class="empty"><b>Aún no hay fichas</b>Cree la primera con «Nueva ficha».</div>`}</section>
     <section class="panel"><header><h2>Control rápido</h2><div class="sp"><button class="btn s g" data-act="nav" data-view="check">Abrir control</button></div></header>${issues.length ? `<div class="list">${issues.map(i => `<div class="it" style="cursor:default"><span class="tag sev-${i.sev}">${i.sev === 'err' ? 'Error' : 'Aviso'}</span><span style="font-size:13.5px">${esc(i.msg)}</span></div>`).join('')}</div>` : `<div class="empty"><b>Todo en orden</b>No hay contradicciones ni avisos pendientes.</div>`}</section>
   </div>`;
 }
@@ -3411,7 +3475,9 @@ function filteredRecs() {
     if (f.tipo === 'corte') matchTipo = (r.type === 'estrato' && r.claseUE === 'negativa');
     else if (f.tipo === 'estrato') matchTipo = (r.type === 'estrato' && r.claseUE !== 'negativa');
     else if (f.tipo) matchTipo = (r.type === f.tipo);
-    return matchTipo && (!f.estado || r.status === f.estado) && (!f.hecho || r.hecho === f.hecho) && matchOpt(f.fase, r.fase) && matchOpt(f.dat, datOf(r)) && (!q || searchText(r).includes(q));
+    let matchZona = true;
+    if (f.zona) { if (r.type === 'muraria') matchZona = false; else { const z = zonaOf(p, r.ue); matchZona = f.zona === SIN_VALOR ? !z : !!(z && z.n === f.zona); } }
+    return matchTipo && matchZona && (!f.estado || r.status === f.estado) && (!f.hecho || r.hecho === f.hecho) && matchOpt(f.fase, r.fase) && matchOpt(f.dat, datOf(r)) && (!q || searchText(r).includes(q));
   });
   const key = { ue: r => recSort(r), tipo: r => r.type, hecho: r => norm(r.hecho), datacion: r => norm(r.datacion || r.cronPrincipal), estado: r => r.status, mod: r => r.updatedAt, comp: r => completeness(r).pct }[f.sort] || (r => recSort(r));
   a.sort((x, y) => { const A = key(x), B = key(y); return (A < B ? -1 : A > B ? 1 : recSort(x) - recSort(y)) * f.dir; });
@@ -3427,12 +3493,13 @@ function viewList() {
     <select id="fhecho" aria-label="Hecho" style="width:auto"><option value="">Todos los hechos</option>${hechos.map(h => `<option ${S.f.hecho === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select>
     ${filterSelect('ffase', 'Fase / Complejo', 'Todas las fases', S.f.fase, filterOpts(fases(p), p.records.map(r => r.fase)), 'Sin fase')}
     ${filterSelect('fdat', 'Datación provisional', 'Todas las dataciones', S.f.dat, filterOpts(periodos(p), p.records.map(datOf)), 'Sin datación')}
-    ${S.f.tipo || S.f.estado || S.f.hecho || S.f.fase || S.f.dat ? `<button class="btn s g" data-act="clearfilters">Quitar filtros</button>` : ''}
+    ${zonas(p).length ? filterSelect('fzona', 'Zona de numeración', 'Todas las zonas', S.f.zona || '', zonas(p).map(z => z.n), 'Fuera de las zonas') : ''}
+    ${S.f.tipo || S.f.estado || S.f.hecho || S.f.fase || S.f.dat || S.f.zona ? `<button class="btn s g" data-act="clearfilters">Quitar filtros</button>` : ''}
     <div class="sp"><button class="btn" data-act="printbook">${ic('book')}Libro de registro (PDF)</button><button class="btn" data-act="exportcsv">${ic('table')}CSV</button></div></div>
   ${selN ? `<div class="banner info"><b>${selN} seleccionada${selN > 1 ? 's' : ''}</b><span class="sp"><button class="btn s" data-act="printsel">${ic('print', 15)}Imprimir / PDF</button><select id="bulkst" style="width:auto;min-height:30px;padding:2px 8px" aria-label="Cambiar estado"><option value="">Cambiar estado…</option>${Object.entries(ESTADOS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select><button class="btn s d" data-act="delsel">${ic('trash', 15)}Eliminar</button><button class="btn s g" data-act="clrsel">Quitar selección</button></span></div>` : ''}
   <div class="tbl" role="table" aria-label="Fichas del proyecto">
     <div class="tr th" role="row"><span><input type="checkbox" id="selall" aria-label="Seleccionar todas" ${a.length && a.every(r => S.sel.has(r.id)) ? 'checked' : ''}></span>${th('ue', 'UE')}${th('tipo', 'Tipo')}${th('hecho', 'Hecho', 'hide-m')}${th('', 'Descripción')}${th('datacion', 'Datación', 'hide-m')}${th('estado', 'Estado')}${th('comp', 'Completa', 'hide-m')}${th('mod', 'Modificada', 'hide-m')}</div>
-    ${a.length ? a.map(r => { const c = completeness(r); return `<div class="tr ${S.sel.has(r.id) ? 'sel' : ''}" data-act="open" data-id="${r.id}" role="row"><span><input type="checkbox" data-act="selrow" data-id="${r.id}" ${S.sel.has(r.id) ? 'checked' : ''} aria-label="Seleccionar ${esc(recKey(r))}"></span><span class="ue t-${r.type}">${esc(recKey(r))}</span><span class="m hide-s"><span class="tag ${r.type === 'estrato' && r.claseUE === 'negativa' ? 't-corte' : 't-' + r.type}">${r.type === 'muraria' ? 'Cata' : (r.type === 'estrato' && r.claseUE === 'negativa' ? 'Corte (−)' : (r.type === 'estrato' ? 'Estrato (+)' : TIPOS[r.type].label))}</span></span><span class="cut hide-m hide-s">${esc(r.hecho)}</span><span class="cut">${esc((r.descripcion || r.interpretacion || r.ubicacion || '').replace(/\s+/g, ' ').slice(0, 120)) || '<span class="faint">Sin descripción</span>'}</span><span class="cut hide-m hide-s">${esc(r.datacion || r.cronPrincipal || '')}</span><span><span class="tag st st-${r.status}">${ESTADOS[r.status]}</span></span><span class="hide-m hide-s"><span class="meter ${c.pct < 40 ? 'lo' : c.pct < 80 ? 'mid' : 'hi'}" title="${c.pct}%"><i style="width:${c.pct}%"></i></span></span><span class="faint hide-m hide-s" style="font-size:12.5px">${fmtDT(r.updatedAt).slice(0, 8)}</span></div>`; }).join('') : `<div class="empty"><b>${p.records.length ? 'Ninguna ficha coincide' : 'Aún no hay fichas'}</b>${p.records.length ? 'Pruebe con otro filtro o búsqueda.' : 'Pulse «Nueva ficha» para registrar la primera unidad estratigráfica.'}</div>`}
+    ${a.length ? a.map(r => { const c = completeness(r); return `<div class="tr ${S.sel.has(r.id) ? 'sel' : ''}" data-act="open" data-id="${r.id}" role="row"><span><input type="checkbox" data-act="selrow" data-id="${r.id}" ${S.sel.has(r.id) ? 'checked' : ''} aria-label="Seleccionar ${esc(recKey(r))}"></span><span class="ue t-${r.type}">${esc(recKey(r))}${r.type !== 'muraria' && zonas(p).length ? `<small class="zlab">${esc((zonaOf(p, r.ue) || { n: 'Fuera de zona' }).n)}</small>` : ''}</span><span class="m hide-s"><span class="tag ${r.type === 'estrato' && r.claseUE === 'negativa' ? 't-corte' : 't-' + r.type}">${r.type === 'muraria' ? 'Cata' : (r.type === 'estrato' && r.claseUE === 'negativa' ? 'Corte (−)' : (r.type === 'estrato' ? 'Estrato (+)' : TIPOS[r.type].label))}</span></span><span class="cut hide-m hide-s">${esc(r.hecho)}</span><span class="cut">${esc((r.descripcion || r.interpretacion || r.ubicacion || '').replace(/\s+/g, ' ').slice(0, 120)) || '<span class="faint">Sin descripción</span>'}</span><span class="cut hide-m hide-s">${esc(r.datacion || r.cronPrincipal || '')}</span><span><span class="tag st st-${r.status}">${ESTADOS[r.status]}</span></span><span class="hide-m hide-s"><span class="meter ${c.pct < 40 ? 'lo' : c.pct < 80 ? 'mid' : 'hi'}" title="${c.pct}%"><i style="width:${c.pct}%"></i></span></span><span class="faint hide-m hide-s" style="font-size:12.5px">${fmtDT(r.updatedAt).slice(0, 8)}</span></div>`; }).join('') : `<div class="empty"><b>${p.records.length ? 'Ninguna ficha coincide' : 'Aún no hay fichas'}</b>${p.records.length ? 'Pruebe con otro filtro o búsqueda.' : 'Pulse «Nueva ficha» para registrar la primera unidad estratigráfica.'}</div>`}
   </div>`;
 }
 
@@ -3457,7 +3524,8 @@ function viewSettings() {
     ${pinp('Opciones de «Fase / Complejo» (una por línea)', 'fases', { area: true, rows: 6, hint: 'Aparecen en el desplegable de cada ficha. Agrupan las UE en la matriz y colorean sus bandas.' })}
     ${pinp('Opciones de «Datación provisional», de la más antigua a la más reciente', 'periodos', { area: true, rows: 6, hint: 'Aparecen en el desplegable de cada ficha y sirven para avisar si una UE superior es más antigua que otra inferior.' })}
     <div class="fld"><span class="lb">Reutilizar listas</span><button type="button" class="btn" data-act="copylists" ${S.projects.length > 1 ? '' : 'disabled'}>${ic('copy', 15)}Copiar de otro proyecto…</button><span class="hint">Para un yacimiento ya excavado: trae las fases y dataciones de otro proyecto. Se pueden cambiar en cualquier momento.</span></div>
-    ${ueDigSelect('p_ueDigitos', p.meta.ueDigitos, 'data-p="ueDigitos"')}${pinp('Primer número de UE', 'ueInicio', { hint: 'Las fichas nuevas se numeran a partir de aquí (si se deja vacío, desde 1).' })}<span></span>
+    ${ueDigSelect('p_ueDigitos', p.meta.ueDigitos, 'data-p="ueDigitos"')}${zonas(p).length ? `<div class="fld"><span class="lb">Primer número de UE</span><span class="hint" style="margin-top:6px">Con zonas de numeración, cada zona empieza en su primera UE.</span></div>` : pinp('Primer número de UE', 'ueInicio', { hint: 'Las fichas nuevas se numeran a partir de aquí (si se deja vacío, desde 1).' })}<span></span>
+    <div class="fld span3"><span class="lb">Zonas de numeración (opcional)</span>${zonasEditor(zonas(p), true)}<span class="hint">Para reservar un rango de UE a cada planta, sector o sondeo (por ejemplo, planta baja de la 00.001 a la 00.999 y planta primera de la 10.000 a la 10.999). Al crear una ficha se elige la zona y la app da el siguiente número libre de esa zona. Déjelo vacío para numerar todo el proyecto seguido. <a href="guia.html#zonas" target="_blank" rel="noopener">Cómo funcionan las zonas (guía)</a>.</span></div>
   </div></section>
   <div class="split"><section class="panel"><header><h2>Copias de seguridad</h2><div class="sp"><button class="btn s" data-act="backuphelp">${ic('info', 15)}Cómo hacer y recuperar las copias</button></div></header><div class="bd g" style="gap:12px">
     <p class="muted" style="margin:0">La <b>copia completa</b> (.zip) contiene todas las fichas, relaciones, croquis y fotografías. La <b>copia incremental</b> lleva también todas las fichas, pero solo las fotos que aún no han salido en ninguna copia: es la adecuada para el final de cada jornada en proyectos grandes. Si una copia es grande se divide en partes de unos 100 MB: descárguelas todas y, para restaurar, selecciónelas a la vez en «Importar copia». También se pueden importar copias .json antiguas.</p>
@@ -3497,7 +3565,7 @@ function viewEditor() {
   const authors = [...new Set([...(p.meta.equipo || '').split('\n'), ...p.records.map(x => x.autor)].map(s => s && s.trim()).filter(Boolean))];
   const c = completeness(r);
   const head = `<div class="edhead t-${r.type}" style="--tc:var(--c-${r.type})">
-    <span class="big mono" id="edtitle">${r.type === 'muraria' ? 'CM ' + fu(r.num) : 'UE ' + fu(r.ue)}<small>${TIPOS[r.type].label}</small></span>
+    <span class="big mono" id="edtitle">${r.type === 'muraria' ? 'CM ' + fcm(r.num) : 'UE ' + fu(r.ue)}<small>${TIPOS[r.type].label}${r.type !== 'muraria' && zonas(P()).length ? ' · ' + esc((zonaOf(P(), r.ue) || { n: 'fuera de las zonas' }).n) : ''}</small></span>
     <label class="fld" style="min-width:150px" for="f_status"><span class="sr">Estado del registro</span><select id="f_status" data-f="status" aria-label="Estado del registro">${Object.entries(ESTADOS).map(([k, l]) => `<option value="${k}" ${r.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <div style="min-width:150px;flex:0 1 190px"><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="meter ${c.pct < 40 ? 'lo' : c.pct < 80 ? 'mid' : 'hi'}" id="edmeter" style="flex:1"><i style="width:${c.pct}%"></i></span><span class="mono" id="edpct" style="font-size:13px">${c.pct}%</span></div></div>
     <span class="savestate" id="edsave"></span>
@@ -3693,7 +3761,7 @@ function cataHarris(r, p) {
 function edMuraria(r, p) {
   return `
   <section class="panel sec" id="s-ident">${secHead('', 'Identificación', p.meta.direccion ? `<span class="note">${esc(p.meta.direccion)}</span>` : '')}<div class="bd g g4">
-    <label class="fld" for="f_num"><span class="lb">Cata muraria Nº</span><input id="f_num" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-f="num" value="${fu(r.num)}" style="font-weight:600"></label>${inp('Fecha', 'fecha', { type: 'date' })}${inp('Autor', 'autor', { list: 'dl-aut' })}${inp('Ubicación', 'ubicacion', { cls: '', hint: 'Fachada, alzado, planta…' })}
+    <label class="fld" for="f_num"><span class="lb">Cata muraria Nº</span><input id="f_num" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-f="num" value="${fcm(r.num)}" style="font-weight:600"></label>${inp('Fecha', 'fecha', { type: 'date' })}${inp('Autor', 'autor', { list: 'dl-aut' })}${inp('Ubicación', 'ubicacion', { cls: '', hint: 'Fachada, alzado, planta…' })}
     ${inp('Cronología principal', 'cronPrincipal', { list: 'dl-per', pick: 'periodos', cls: 'span2' })}${inp('Cronologías secundarias', 'cronSecundarias', { cls: 'span2' })}</div></section>
   <section class="panel sec" id="s-desc">${secHead('', 'Descripción e interpretación')}<div class="bd g"><div>
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
@@ -4227,7 +4295,7 @@ const cb = on => `<i class="cb ${on ? 'on' : ''}"></i>`;
 const pim = id => id && imgSrc(id) ? `<img class="pim" src="${imgSrc(id)}">` : '';
 const photoList = (r, path) => getList(r, path).filter(f => f.img && imgSrc(f.img));
 function phead(r, p, title) {
-  if (r.type === 'muraria') return `<div class="hd"><img class="lg" src="${LOGO}" alt=""><h1>CATA MURARIA Nº ${esc(fu(r.num))}<span class="sub">${esc([p.meta.direccion, p.meta.municipio].filter(Boolean).join(', ') || p.name)}</span></h1><div class="au"><b>Autor</b> ${esc(r.autor)}<br><b>Fecha</b> ${esc(fmtDate(r.fecha))}</div></div>`;
+  if (r.type === 'muraria') return `<div class="hd"><img class="lg" src="${LOGO}" alt=""><h1>CATA MURARIA Nº ${esc(fcm(r.num))}<span class="sub">${esc([p.meta.direccion, p.meta.municipio].filter(Boolean).join(', ') || p.name)}</span></h1><div class="au"><b>Autor</b> ${esc(r.autor)}<br><b>Fecha</b> ${esc(fmtDate(r.fecha))}</div></div>`;
   return `<div class="hd"><img class="lg" src="${LOGO}" alt=""><h1>${title}</h1><div class="au"><b>Autor</b> ${esc(r.autor)}</div></div>`;
 }
 function pident(r) {
@@ -4255,7 +4323,7 @@ function pcroquis(r, h = 100, letters = false) {
 }
 function pannex(r) {
   const f = photoList(r, 'fotos'); if (f.length < 2) return '';
-  return `<div class="sheet"><div class="hd"><img class="lg" src="${LOGO}" alt=""><h1>${r.type === 'muraria' ? 'CATA MURARIA Nº ' + esc(fu(r.num)) : 'UE ' + esc(fu(r.ue))} · Anexo fotográfico</h1></div><div class="annex">${f.map((x, i) => `<div><div class="fr">${pim(phImg(x))}</div><div class="cap">${i + 1}. ${esc(x.cap || '')}</div></div>`).join('')}</div></div>`;
+  return `<div class="sheet"><div class="hd"><img class="lg" src="${LOGO}" alt=""><h1>${r.type === 'muraria' ? 'CATA MURARIA Nº ' + esc(fcm(r.num)) : 'UE ' + esc(fu(r.ue))} · Anexo fotográfico</h1></div><div class="annex">${f.map((x, i) => `<div><div class="fr">${pim(phImg(x))}</div><div class="cap">${i + 1}. ${esc(x.cap || '')}</div></div>`).join('')}</div></div>`;
 }
 function matsPrint(r) {
   return `<div class="mat">${MATERIALES.map(g => `<div class="g"><h4>${g.g}</h4>${g.n.map(([n, l]) => `<div class="i">${cb(r.mats[n])}${n} ${esc(l)}</div>`).join('')}</div>`).join('')}<div class="g"><h4>Otras cerámicas</h4>${(r.matsOtras.filter(Boolean).length ? r.matsOtras.filter(Boolean) : ['', '', '']).map(m => `<div class="i">${cb(!!m)}${esc(m)}</div>`).join('')}</div></div>`;
@@ -4613,7 +4681,7 @@ async function openSketch(path = 'croquis') {
     <div class="skwrap" id="sk-wrap"><canvas id="sk-cv" width="${SK_W}" height="${SK_H}" aria-label="Lienzo del croquis"></canvas></div>
     <p class="note" style="margin:8px 0 0;font-size:12.5px">Dibuje con el dedo, el lápiz o el ratón. La cuadrícula es solo una guía (50 px) y no se imprime.</p>`;
   openModal({
-    title: `${path === 'croquis' ? 'Croquis' : 'Croquis de la disposición'} · ${r.type === 'muraria' ? 'Cata ' + fu(r.num) : 'UE ' + fu(r.ue)}`, cls: 'full sketch', body,
+    title: `${path === 'croquis' ? 'Croquis' : 'Croquis de la disposición'} · ${r.type === 'muraria' ? 'Cata ' + fcm(r.num) : 'UE ' + fu(r.ue)}`, cls: 'full sketch', body,
     actions: [{ label: 'Cancelar' }, {
       label: 'Guardar croquis', cls: 'p', fn: async () => {
         const c = document.createElement('canvas'); c.width = SK_W; c.height = SK_H; render(c.getContext('2d'), false);
@@ -4737,7 +4805,7 @@ async function openPhotoMarks(path, i) {
     <div class="mkwrap" id="mk-wrap"><canvas id="mk-cv" width="${W}" height="${H}" aria-label="Foto para marcar"></canvas></div>
     <p class="note" style="margin:8px 0 0;font-size:12.5px">Las marcas se guardan aparte: <b>la foto original no cambia</b> y se pueden editar o quitar cuando quiera. Para colocar una etiqueta de UE, elíjala en la lista y toque la foto; con la herramienta <b>Mover</b> (flechas en cruz) puede arrastrarla después.${arch ? ' <b>Esta foto está archivada</b>: en este dispositivo solo queda una miniatura, así que la versión marcada se generará con poca resolución.' : ''}</p>`;
   openModal({
-    title: `Marcar foto · ${r.type === 'muraria' ? 'Cata ' + fu(r.num) : 'UE ' + fu(r.ue)}`, cls: 'full sketch', body,
+    title: `Marcar foto · ${r.type === 'muraria' ? 'Cata ' + fcm(r.num) : 'UE ' + fu(r.ue)}`, cls: 'full sketch', body,
     actions: [{ label: 'Cancelar' }, {
       label: 'Guardar marcas', cls: 'p', fn: async () => {
         const L = getList(r, path).slice(); const cur = L[i]; if (!cur || cur.img !== f.img) { toast('La foto ha cambiado mientras se marcaba; no se guardan las marcas.', 'err'); return; }
@@ -4853,13 +4921,13 @@ const updateCompleteness = debounce(r => {
 function onField(t) {
   const r = CUR(); if (!r) return; const path = t.dataset.f;
   let v = t.type === 'checkbox' ? t.checked : t.value;
-  if (path === 'num') { const n = parseInt(v, 10); if (!(n > 0)) return; v = n; }
+  if (path === 'num') { const n = ueNumIn(v); if (!(n > 0)) return; v = n; }
   setPath(r, path, v); touch(r); afterEdit(path);
   if (t.tagName === 'TEXTAREA' && t.dataset.auto) autosize(t);
   if (path === 'num') { const e = $('#edtitle'); if (e) e.firstChild.textContent = 'CM ' + fu(v); }
 }
 function onUEChange(t) {
-  const r = CUR(), p = P(); const n = parseInt(t.value, 10);
+  const r = CUR(), p = P(); const n = ueNumIn(t.value);
   if (!(n > 0)) { t.value = fu(r.ue); toast('El número de UE debe ser un entero mayor que 0.', 'err'); return; }
   if (n === r.ue) { t.value = fu(n); return; }
   const o = byUE(p, n); if (o && o !== r) { t.value = fu(r.ue); toast(`La UE ${fu(n)} ya existe (${TIPOS[o.type].label}).`, 'err'); return; }
@@ -4997,10 +5065,14 @@ const ACT = {
   goue(el, e) { e.preventDefault(); const r = byUE(P(), +el.dataset.ue); if (r) { S.rid = r.id; go('editor'); } },
   newrec() {
     const p = P();
+    const zs = zonas(p), used = usedUESet(p); let zsel = Math.min(lsGet(zonaKey(p), 0) | 0, Math.max(0, zs.length - 1));
+    if (zs.length && nextInZone(used, zs[zsel]) == null) { const k = zs.findIndex(z => nextInZone(used, z) != null); if (k >= 0) zsel = k; }
+    const zoneBox = zs.length ? `<label class="fld" for="nf_zona"><span class="lb">Zona de la nueva ficha</span><select id="nf_zona">${zs.map((z, k) => { const nx = nextInZone(used, z); return `<option value="${k}" ${k === zsel ? 'selected' : ''} ${nx == null ? 'disabled' : ''}>${esc(z.n)} · UE ${fu(z.d, p)}–${fu(z.h, p)}${nx == null ? ' (completa)' : ''}</option>`; }).join('')}</select></label>` : '';
+    const nextTxt = k => { const z = zs[k]; const nx = z && nextInZone(used, z); return z ? (nx == null ? `La zona «${esc(z.n)}» está completa.` : `Se asignará la UE ${fu(nx, p)} (${esc(z.n)}). Las catas murarias tienen su propia numeración.`) : ''; };
     openModal({
-      title: 'Nueva ficha', body: `<div class="g" style="gap:10px">${['estrato', 'estructura', 'esqueleto', 'muraria'].map(t => `<button type="button" class="btn" data-newtype="${t}" style="justify-content:flex-start;min-height:56px;padding:10px 14px;text-align:left"><span class="tag t-${t}">${TIPOS[t].label}</span><span class="muted" style="white-space:normal;font-weight:400">${{ estrato: 'Depósito o nivel sedimentario', estructura: 'Muro, pavimento, zanja, pozo…', esqueleto: 'Inhumación o incineración, con antropología', muraria: 'Registro de alzados y fábricas' }[t]}</span></button>`).join('')}<p class="note" style="margin:0">Se asignará el siguiente número libre (UE ${nextUE(p)}). Podrá cambiarlo en la ficha.</p></div>`,
+      title: 'Nueva ficha', body: `<div class="g" style="gap:10px">${zoneBox}${['estrato', 'estructura', 'esqueleto', 'muraria'].map(t => `<button type="button" class="btn" data-newtype="${t}" style="justify-content:flex-start;min-height:56px;padding:10px 14px;text-align:left"><span class="tag t-${t}">${TIPOS[t].label}</span><span class="muted" style="white-space:normal;font-weight:400">${{ estrato: 'Depósito o nivel sedimentario', estructura: 'Muro, pavimento, zanja, pozo…', esqueleto: 'Inhumación o incineración, con antropología', muraria: 'Registro de alzados y fábricas' }[t]}</span></button>`).join('')}<p class="note" id="nf_note" style="margin:0">${zs.length ? nextTxt(zsel) : `Se asignará el siguiente número libre (UE ${fu(nextUE(p), p)}).`} Podrá cambiarlo en la ficha.</p></div>`,
       // onclick (no addEventListener): #modal-root es permanente y los manejadores se acumulaban, creando una ficha más cada vez que se abría el menú.
-      onOpen: root => { const prev = root.onclick; root.onclick = e => { const b = e.target.closest('[data-newtype]'); if (!b) return prev && prev(e); closeModal(true); createRec(b.dataset.newtype); }; }
+      onOpen: root => { const prev = root.onclick; root.onclick = e => { const b = e.target.closest('[data-newtype]'); if (!b) return prev && prev(e); const zsEl = $('#nf_zona', root); closeModal(true); createRec(b.dataset.newtype, undefined, zsEl ? +zsEl.value : 0); }; const zsEl = $('#nf_zona', root); if (zsEl) zsEl.onchange = () => { const n = $('#nf_note', root); if (n) n.innerHTML = nextTxt(+zsEl.value) + ' Podrá cambiarlo en la ficha.'; }; }
     });
   },
   setclaseue(el) {
@@ -5049,7 +5121,7 @@ const ACT = {
   duprec() { const p = P(); const c = cloneRecord(p, CUR()); p.records.push(c); touch(c); S.rid = c.id; go('editor'); toast('Ficha duplicada sin relaciones estratigráficas.'); },
   async delrec() {
     const r = CUR(), p = P(); const refs = r.ue != null ? p.records.filter(o => o !== r && o.rel && Object.values(o.rel).some(a => a.includes(r.ue))).length : 0;
-    const ok = await ask({ title: 'Eliminar ficha', danger: true, ok: 'Eliminar', msg: `Se eliminará ${r.type === 'muraria' ? 'la cata ' + fu(r.num) : 'la UE ' + fu(r.ue)} y sus fotografías asociadas dejarán de mostrarse.${refs ? ` También se quitará su número de las relaciones de ${refs} ${refs > 1 ? 'fichas' : 'ficha'}.` : ''} Esta acción no se puede deshacer; exporte una copia antes si tiene dudas.` });
+    const ok = await ask({ title: 'Eliminar ficha', danger: true, ok: 'Eliminar', msg: `Se eliminará ${r.type === 'muraria' ? 'la cata ' + fcm(r.num) : 'la UE ' + fu(r.ue)} y sus fotografías asociadas dejarán de mostrarse.${refs ? ` También se quitará su número de las relaciones de ${refs} ${refs > 1 ? 'fichas' : 'ficha'}.` : ''} Esta acción no se puede deshacer; exporte una copia antes si tiene dudas.` });
     if (!ok) return; removeRecord(p, r, true); touch(); S.rid = null; go('list'); toast('Ficha eliminada');
   },
   async printrec() { const r = CUR(); await flush(); if (r.type === 'muraria' || r.type === 'esqueleto') return printRecords([r], {}); const pl = await askPlates(); if (pl === null) return; printRecords([r], { plates: pl }); },
@@ -5082,7 +5154,25 @@ const ACT = {
     const fs = await pickFiles('.zip,.json,application/zip,application/json', true); if (!fs.length) return;
     try { await restoreFromMany(fs); } catch (e) { console.error(e); toast('No se pudo restaurar: ' + (e.message || e), 'err'); }
   },
-  clearfilters() { Object.assign(S.f, { tipo: '', estado: '', hecho: '', fase: '', dat: '' }); renderView(); },
+  clearfilters() { Object.assign(S.f, { tipo: '', estado: '', hecho: '', fase: '', dat: '', zona: '' }); renderView(); },
+  // Editor de zonas de numeración
+  zadd(el) { const box = el.closest('.zonas'); const rows = $('.zrows', box); const t = document.createElement('div'); t.innerHTML = zonasEditor([{ n: '', d: '', h: '' }], false); const rw = $('.zrows .zrow', t); $$('input', rw).forEach(i => { i.value = ''; }); rows.appendChild(rw); $('[data-zn]', rw).focus(); },
+  zdel(el) { el.closest('.zrow').remove(); },
+  zejemplo(el) {
+    const box = el.closest('.zonas'); const rows = $('.zrows', box);
+    const filled = $$('.zrow', rows).some(rw => $$('input', rw).some(i => i.value.trim()));
+    if (filled && !confirm('¿Sustituir las zonas escritas por el ejemplo (planta baja, primera y segunda)?')) return;
+    const t = document.createElement('div'); t.innerHTML = zonasEditor(ZONAS_EJEMPLO, false); rows.replaceWith($('.zrows', t));
+  },
+  zsave(el) {
+    const p = P(); const r = readZonas(el.closest('.zonas')); if (r.errs.length) { toast(r.errs[0], 'err'); return; }
+    const had = zonas(p).length; p.meta.zonas = r.list;
+    let msg = r.list.length ? `Zonas guardadas (${r.list.length}).` : 'Zonas quitadas: el proyecto se numera seguido.';
+    if (r.list.length && !had && p.meta.ueDigitos !== '5p') { p.meta.ueDigitos = '5p'; msg += ' La numeración pasa a 00.001, 10.000… (se puede cambiar).'; }
+    const fuera = r.list.length ? p.records.filter(x => x.type !== 'muraria' && x.ue != null && !zonaOf(p, x.ue)).length : 0;
+    if (fuera) msg += ` Hay ${fuera} UE fuera de las zonas: véalas en «Control».`;
+    touch(); renderAll(); toast(msg, fuera ? 'warn' : undefined);
+  },
   pickopt(el) { openOptPicker(el.dataset.path, el.dataset.kind); },
   copylists() { const p = P(); copyListsModal(p, () => { if (S.view === 'settings') renderView(); }); },
   newproject() {
@@ -5096,6 +5186,7 @@ const ACT = {
         <label class="fld" for="np_per"><span class="lb">Opciones de «Datación provisional», de la más antigua a la más reciente</span><textarea id="np_per" rows="7">${esc(def.meta.periodos)}</textarea></label>
         ${ueDigSelect('np_dig', def.meta.ueDigitos)}
         <label class="fld" for="np_ini"><span class="lb">Primer número de UE</span><input id="np_ini" type="text" inputmode="numeric" pattern="[0-9]*" value="1" autocomplete="off"><span class="hint">Las listas y la numeración se pueden cambiar después en «Proyecto y datos».</span></label>
+        <div class="fld span2"><span class="lb">Zonas de numeración (opcional)</span>${zonasEditor([], false)}<span class="hint">Reserva un rango de UE para cada planta, sector o sondeo. Si añade zonas, la numeración pasa a «00.001, 10.000…» y el «Primer número de UE» no se usa. Déjelo vacío para numerar el proyecto seguido. <a href="guia.html#zonas" target="_blank" rel="noopener">Más información en la guía</a>.</span></div>
       </div>`,
       actions: [{ label: 'Cancelar', fn: () => { } }, {
         label: 'Crear proyecto', cls: 'p', fn: async root => {
@@ -5103,8 +5194,10 @@ const ACT = {
           if (!name) { toast('Escriba el nombre de la excavación.', 'err'); $('#np_name', root).focus(); return false; }
           const p = newProject(name), clean = t => t.split('\n').map(s => s.trim()).filter(Boolean).join('\n');
           p.meta.fases = clean($('#np_fases', root).value); p.meta.periodos = clean($('#np_per', root).value);
+          const zr = readZonas($('.zonas', root)); if (zr.errs.length) { toast(zr.errs[0], 'err'); return false; }
           p.meta.ueDigitos = $('#np_dig', root).value;
-          const ini = parseInt($('#np_ini', root).value, 10); p.meta.ueInicio = ini > 1 ? String(ini) : '';
+          const ini = ueNumIn($('#np_ini', root).value); p.meta.ueInicio = ini > 1 ? String(ini) : '';
+          if (zr.list.length) { p.meta.zonas = zr.list; p.meta.ueInicio = ''; if (p.meta.ueDigitos === '4') p.meta.ueDigitos = '5p'; }
           S.projects.push(p); await saveProjectNow(p); await switchProject(p.id); S.view = 'settings'; renderAll(); toast('Proyecto creado. Rellene sus datos.');
         }
       }],
@@ -5210,16 +5303,24 @@ const ACT = {
 };
 Object.assign(ACT, ESQ_ACT);
 let lastCreate = 0;
-const APP_VERSION = '3.1';
-function createRec(type, ue) {
+const APP_VERSION = '3.2';
+function createRec(type, ue, zi) {
   const now = Date.now(); if (now - lastCreate < 600) return; lastCreate = now; // un doble toque no crea dos fichas
-  const p = P(); const r = newRecord(type, p); if (ue && r.type !== 'muraria') r.ue = ue;
+  const p = P();
+  // Con zonas de numeración, la UE nueva toma el siguiente número libre de la zona elegida.
+  let zn = null;
+  if (!ue && type !== 'muraria' && zonas(p).length) {
+    const z = zonas(p)[zi | 0]; if (!z) { toast('Elija la zona de la nueva ficha.', 'err'); return; }
+    zn = nextInZone(usedUESet(p), z); if (zn == null) { toast(`La zona «${z.n}» está completa (de la UE ${fu(z.d, p)} a la ${fu(z.h, p)}). Amplíe la zona en «Proyecto y datos».`, 'err'); return; }
+    lsSet(zonaKey(p), zi | 0);
+  }
+  const r = newRecord(type, p); if (ue && r.type !== 'muraria') r.ue = ue; else if (zn != null) r.ue = zn;
   if (r.type !== 'muraria') adoptIncoming(p, r);
   p.records.push(r); touch(r); S.rid = r.id; S.view = 'editor'; renderAll(); window.scrollTo({ top: 0 });
   setTimeout(() => { const f = $('#f_hecho') || $('#f_ubicacion'); if (f) f.focus({ preventScroll: true }); }, 50);
 }
 async function switchProject(id) {
-  await flush(); S.pid = id; lsSet('reg-pid', id); await loadImages(id); S.rid = null; S.sel.clear(); S.hv.sel = null; S.hv.hecho = ''; S.f.fase = ''; S.f.dat = ''; S.f.hecho = ''; HV.fit = true; S.view = 'panel'; renderAll(); window.scrollTo({ top: 0 });
+  await flush(); S.pid = id; lsSet('reg-pid', id); await loadImages(id); S.rid = null; S.sel.clear(); S.hv.sel = null; S.hv.hecho = ''; S.f.fase = ''; S.f.dat = ''; S.f.hecho = ''; S.f.zona = ''; HV.fit = true; S.view = 'panel'; renderAll(); window.scrollTo({ top: 0 });
 }
 
 /* =====================  EVENTOS  ===================== */
@@ -5255,6 +5356,7 @@ document.addEventListener('change', e => {
     case 'fhecho': S.f.hecho = t.value; return renderView();
     case 'ffase': S.f.fase = t.value; return renderView();
     case 'fdat': S.f.dat = t.value; return renderView();
+    case 'fzona': S.f.zona = t.value; return renderView();
     case 'selall': { const a = filteredRecs(); if (t.checked) a.forEach(r => S.sel.add(r.id)); else a.forEach(r => S.sel.delete(r.id)); return renderView(); }
     case 'bulkst': { if (!t.value) return; const p = P(); p.records.filter(r => S.sel.has(r.id)).forEach(r => { r.status = t.value; r.updatedAt = Date.now(); }); touch(); renderAll(); return toast('Estado actualizado'); }
     case 'hhecho': S.hv.hecho = t.value; S.hv.sel = null; HV.fit = true; return renderView();

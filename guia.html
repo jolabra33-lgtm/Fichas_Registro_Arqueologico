@@ -523,7 +523,8 @@
         <div class="callout tip" style="text-align:left">
           <div class="callout-title">Novedades de esta versión</div>
           <p>
-            • <strong>Marcar las UE sobre las fotos</strong>: dibujo a mano alzada, flechas y etiquetas de UE sobre cualquier foto de la ficha, sin modificar el original (ver sección 4). Seis grosores, cinco estilos de etiqueta, fondo con transparencia y herramienta para mover lo ya colocado.
+            • <strong>Zonas de numeración</strong>: un rango de UE para cada planta o sector (planta baja 00.001–00.999, primera 10.000–10.999…), con numeración propia por zona, filtro y avisos en Control (ver sección 2, paso 5).
+            <br>• <strong>Marcar las UE sobre las fotos</strong>: dibujo a mano alzada, flechas y etiquetas de UE sobre cualquier foto de la ficha, sin modificar el original (ver sección 4). Seis grosores, cinco estilos de etiqueta, fondo con transparencia y herramienta para mover lo ya colocado.
             <br>            • <strong>Copias de seguridad en ZIP</strong>, divididas en partes de unos 100 MB: ya no hay límite práctico de fotos (probado con 500) y las copias se pueden importar en cualquier dispositivo. <a href="#sec-12">Ver sección 12</a>.
             <br>• <strong>Importación de copias .json antiguas</strong>, aunque ocupen cientos de MB.
             <br>• <strong>Fotos más ligeras en el iPad</strong>: se guardan en JPEG en lugar de PNG (unas 10 veces menos espacio) y las ya guardadas se optimizan solas.
@@ -608,8 +609,9 @@
                 <tr><td><strong>Fases y dataciones</strong></td><td>Aparece si ya tienes otros proyectos. Elige <em>«Copiar de «…»»</em> para partir de las fases y dataciones de una excavación anterior del mismo yacimiento, o deja <em>«Listas por defecto»</em>.</td></tr>
                 <tr><td><strong>Opciones de «Fase / Complejo»</strong></td><td>Una opción por línea. Son las que saldrán en el desplegable del campo <em>Fase / Complejo</em> de cada ficha.</td></tr>
                 <tr><td><strong>Opciones de «Datación provisional»</strong></td><td>Una por línea, <strong>de la más antigua a la más reciente</strong>. Salen en el desplegable del campo <em>Datación provisional</em> (y en <em>Cronología principal</em> de las catas murarias).</td></tr>
-                <tr><td><strong>Numeración de las fichas</strong></td><td>Cómo se escriben los números de UE y de cata: <code>1, 2, 3…</code>, <code>001…</code>, <code>0001…</code> (por defecto) o <code>00001…</code>.</td></tr>
-                <tr><td><strong>Primer número de UE</strong></td><td>Número de la primera ficha. Normalmente <code>1</code> (UE 0001); en una nueva campaña puede empezar, por ejemplo, en <code>101</code>.</td></tr>
+                <tr><td><strong>Numeración de las fichas</strong></td><td>Cómo se escriben los números de UE y de cata: <code>1, 2, 3…</code>, <code>001…</code>, <code>0001…</code> (por defecto), <code>00001…</code> o <code>00.001…</code> (con punto).</td></tr>
+                <tr><td><strong>Primer número de UE</strong></td><td>Número de la primera ficha. Normalmente <code>1</code> (UE 0001); en una nueva campaña puede empezar, por ejemplo, en <code>101</code>. No se usa si hay zonas de numeración.</td></tr>
+                <tr><td><strong>Zonas de numeración</strong> <em>(opcional)</em></td><td>Un rango de UE para cada planta, sector o sondeo: por ejemplo, planta baja de la <code>00.001</code> a la <code>00.999</code> y planta primera de la <code>10.000</code> a la <code>10.999</code>. Ver el <a href="#zonas">paso 5</a>.</td></tr>
               </tbody>
             </table>
           </div>
@@ -681,15 +683,54 @@ CONTEMPORÁNEO</pre>
                 <tr><td>001, 002, 003…</td><td><code>UE 0007</code> · <code>UE 112</code></td></tr>
                 <tr><td>0001, 0002, 0003… <em>(por defecto en proyectos nuevos)</em></td><td><code>UE 0007</code> · <code>UE 0112</code></td></tr>
                 <tr><td>00001, 00002…</td><td><code>UE 00007</code> · <code>UE 00112</code></td></tr>
+                <tr><td>00.001, 10.000… <em>(con punto)</em></td><td><code>UE 00.007</code> · <code>UE 10.112</code></td></tr>
               </tbody>
             </table>
           </div>
           <ul>
             <li>El formato se aplica en todas partes: lista de fichas, cabecera de la ficha, relaciones, Matriz de Harris, avisos de revisión, fichas impresas, Memoria Word, CSV y etiquetas de materiales.</li>
-            <li>En el campo <strong>Nº UE</strong> puedes escribir <code>0012</code> o <code>12</code>: es lo mismo. Igual al añadir relaciones (<code>0012</code>, <code>12</code> o rangos como <code>12-15</code>).</li>
+            <li>En el campo <strong>Nº UE</strong> puedes escribir <code>0012</code> o <code>12</code>: es lo mismo. Igual al añadir relaciones (<code>0012</code>, <code>12</code> o rangos como <code>12-15</code>). Con el formato con punto puedes escribir <code>10.004</code> o <code>10004</code>, y rangos como <code>10.004-10.008</code>.</li>
             <li><strong>Primer número de UE:</strong> las fichas nuevas se numeran a partir de él (si se deja vacío, desde 1). Si ya hay UE con un número mayor, la siguiente ficha toma el siguiente número libre.</li>
             <li>Cambiar el formato <strong>no renumera nada</strong>: solo cambia cómo se ven los números. Los proyectos creados con versiones anteriores siguen con «1, 2, 3…» hasta que cambies el ajuste.</li>
           </ul>
+        </div>
+
+        <div class="step-card" id="zonas">
+          <div class="step-title"><span class="step-badge">5</span> Zonas de numeración: un rango de UE para cada planta o sector</div>
+          <p>
+            En edificios o excavaciones grandes conviene reservar un rango de números para cada planta, sector o sondeo, de modo que el número de la UE ya diga dónde está. Por ejemplo:
+          </p>
+          <div class="table-box">
+            <table class="guide-table">
+              <thead><tr><th style="width:34%">Zona</th><th>UE comprendidas</th></tr></thead>
+              <tbody>
+                <tr><td>Planta baja</td><td>de la <code>00.001</code> a la <code>00.999</code></td></tr>
+                <tr><td>Planta primera</td><td>de la <code>10.000</code> a la <code>10.999</code></td></tr>
+                <tr><td>Planta segunda</td><td>de la <code>20.000</code> a la <code>20.999</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>Cómo se configuran</strong></p>
+          <ol>
+            <li>Al crear el proyecto (<span class="ui-pill primary">+ Nuevo</span>) o después, en <span class="ui-pill">Proyecto y datos</span>, busca <strong>Zonas de numeración (opcional)</strong>.</li>
+            <li>Pulsa <span class="ui-pill">Añadir zona</span> y escribe su nombre, la primera UE y la última. Puedes escribir los números con punto (<code>10.000</code>) o sin él (<code>10000</code>). El botón <span class="ui-pill">Ejemplo: plantas de un edificio</span> rellena las tres zonas de la tabla anterior para que solo tengas que ajustarlas.</li>
+            <li>En <span class="ui-pill">Proyecto y datos</span>, pulsa <span class="ui-pill primary">Guardar zonas</span>. La app comprueba que cada zona tenga nombre, que la primera UE no sea mayor que la última y que dos zonas no se solapen.</li>
+          </ol>
+          <p>Al activar las zonas, la numeración pasa al formato <strong>con punto</strong> (<code>00.001</code>, <code>10.000</code>), como en la tabla. Si lo prefieres de otra manera, puedes cambiarlo en <em>Numeración de las fichas</em>.</p>
+          <p><strong>Cómo se usan</strong></p>
+          <ul>
+            <li>Al pulsar <span class="ui-pill primary">+ Nueva ficha</span> aparece el desplegable <strong>Zona de la nueva ficha</strong> y un aviso con el número que se va a asignar (<em>«Se asignará la UE 10.004 (Planta primera)»</em>). Cada zona sigue su propia numeración. El dispositivo recuerda la última zona usada.</li>
+            <li>La zona se ve en la cabecera de la ficha y bajo el número en la lista de fichas, que tiene además un filtro <strong>Todas las zonas</strong>, con la opción <em>Fuera de las zonas</em>.</li>
+            <li>Si una zona se llena, la app no deja crear más fichas en ella y avisa para que la amplíes. Antes, en <span class="ui-pill">Control</span>, avisa cuando le quedan pocos números libres.</li>
+            <li><span class="ui-pill">Control</span> también avisa de las UE que están <strong>fuera de todas las zonas</strong> y calcula los números que faltan dentro de cada zona, no en todo el proyecto.</li>
+            <li>Las <strong>catas murarias</strong> conservan su propia numeración (CM 1, 2, 3…) y no pertenecen a ninguna zona.</li>
+            <li>Al duplicar una ficha o al fusionar copias con números repetidos, la nueva UE toma el siguiente número libre <strong>de su misma zona</strong>.</li>
+            <li>Las zonas se pueden cambiar o quitar en cualquier momento: los números de las UE ya creadas no cambian.</li>
+          </ul>
+          <div class="callout tip">
+            <div class="callout-title">Trabajo en equipo con zonas</div>
+            <p>Las zonas viajan dentro del proyecto, así que todos los iPad tienen las mismas. Para que los números no choquen, lo más sencillo es que <strong>cada iPad trabaje en una zona distinta</strong> (por ejemplo, un equipo en la planta baja y otro en la primera). Con zonas, el ajuste «Primer número de UE» no se usa.</p>
+          </div>
         </div>
       </article>
 
@@ -1304,7 +1345,7 @@ CONTEMPORÁNEO</pre>
           </table>
         </div>
         <ul>
-          <li>El número de UE sigue el formato del proyecto (<code>0001</code>, <code>001</code>…). Las fotos llevan dos cifras (<code>foto_01</code>) para que el explorador las ordene bien.</li>
+          <li>El número de UE sigue el formato del proyecto (<code>0001</code>, <code>001</code>…). Con el formato con punto, el nombre va sin él: la UE <code>10.004</code> se guarda como <code>fotos/UE_10004/UE_10004_foto_01.jpg</code>. Las fotos llevan dos cifras (<code>foto_01</code>) para que el explorador las ordene bien.</li>
           <li>En una copia incremental solo aparecen las carpetas y fotos nuevas desde la copia anterior.</li>
           <li>El número de la foto es su posición en la ficha: si se borra una foto, las siguientes cambian de número en las copias posteriores. Si se renumera una UE, sus fotos cambian de carpeta y de nombre. A la app no le afecta, porque importa con el índice interno de <code>registro.json</code>, no con los nombres.</li>
           <li>Si la misma imagen se usa en dos sitios (por ejemplo, como croquis de dos UE), se guarda una sola vez, con el nombre del primero.</li>
@@ -1413,7 +1454,7 @@ CONTEMPORÁNEO</pre>
           <ol>
             <li><strong>Un único proyecto para toda la excavación</strong>, creado por el director con sus fases y dataciones. Así se mantiene una sola matriz de Harris, una sola numeración y una sola Memoria.</li>
             <li>El director pasa una copia del proyecto a cada iPad (<span class="ui-pill">Importar copia</span>).</li>
-            <li>En cada iPad se pone un <strong>«Primer número de UE»</strong> distinto (equipo A desde 1, equipo B desde 1001…). Ese ajuste es propio de cada dispositivo, así que los números no chocan.</li>
+            <li>En cada iPad se pone un <strong>«Primer número de UE»</strong> distinto (equipo A desde 1, equipo B desde 1001…). Ese ajuste es propio de cada dispositivo, así que los números no chocan. Si el proyecto usa <a href="#zonas">zonas de numeración</a>, basta con que cada equipo trabaje en su zona.</li>
             <li>Cada arqueólogo registra su sección: su iPad solo guarda sus propias fotos.</li>
             <li>Cada tarde, copia incremental; el director la importa con <span class="ui-pill primary">Fusión Inteligente</span> en su ordenador, que tiene espacio de sobra.</li>
             <li>Cuando un iPad se llene, <em>Archivar fotos ya respaldadas</em>.</li>
@@ -1594,7 +1635,7 @@ CONTEMPORÁNEO</pre>
             La app funciona sin conexión gracias a una copia guardada en el dispositivo, que se renueva en segundo plano. Con conexión a internet, ciérrala y vuelve a abrirla una o dos veces y aparecerá la versión nueva.
           </p>
           <p>
-            <strong>Para saber qué versión tienes</strong>, mira la parte inferior de la barra lateral: pone <em>Versión 3.1</em> (o la que corresponda). En un ordenador puedes forzar la versión nueva al momento abriendo la app en Chrome con conexión y pulsando <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>. Si un fallo ya corregido te sigue apareciendo, comprueba primero este número.
+            <strong>Para saber qué versión tienes</strong>, mira la parte inferior de la barra lateral: pone <em>Versión 3.2</em> (o la que corresponda). En un ordenador puedes forzar la versión nueva al momento abriendo la app en Chrome con conexión y pulsando <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>. Si un fallo ya corregido te sigue apareciendo, comprueba primero este número.
           </p>
         </div>
 
