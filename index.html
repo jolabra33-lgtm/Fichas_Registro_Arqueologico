@@ -3495,7 +3495,7 @@ function viewList() {
     ${filterSelect('fdat', 'Datación provisional', 'Todas las dataciones', S.f.dat, filterOpts(periodos(p), p.records.map(datOf)), 'Sin datación')}
     ${zonas(p).length ? filterSelect('fzona', 'Zona de numeración', 'Todas las zonas', S.f.zona || '', zonas(p).map(z => z.n), 'Fuera de las zonas') : ''}
     ${S.f.tipo || S.f.estado || S.f.hecho || S.f.fase || S.f.dat || S.f.zona ? `<button class="btn s g" data-act="clearfilters">Quitar filtros</button>` : ''}
-    <div class="sp"><button class="btn" data-act="printbook">${ic('book')}Libro de registro (PDF)</button><button class="btn" data-act="exportcsv">${ic('table')}CSV</button></div></div>
+    <div class="sp"><button class="btn p" data-act="printfichas">${ic('print')}Imprimir fichas (PDF)</button><button class="btn" data-act="printbook">${ic('book')}Libro de registro (PDF)</button><button class="btn" data-act="exportcsv">${ic('table')}CSV</button></div></div>
   ${selN ? `<div class="banner info"><b>${selN} seleccionada${selN > 1 ? 's' : ''}</b><span class="sp"><button class="btn s" data-act="printsel">${ic('print', 15)}Imprimir / PDF</button><select id="bulkst" style="width:auto;min-height:30px;padding:2px 8px" aria-label="Cambiar estado"><option value="">Cambiar estado…</option>${Object.entries(ESTADOS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select><button class="btn s d" data-act="delsel">${ic('trash', 15)}Eliminar</button><button class="btn s g" data-act="clrsel">Quitar selección</button></span></div>` : ''}
   <div class="tbl" role="table" aria-label="Fichas del proyecto">
     <div class="tr th" role="row"><span><input type="checkbox" id="selall" aria-label="Seleccionar todas" ${a.length && a.every(r => S.sel.has(r.id)) ? 'checked' : ''}></span>${th('ue', 'UE')}${th('tipo', 'Tipo')}${th('hecho', 'Hecho', 'hide-m')}${th('', 'Descripción')}${th('datacion', 'Datación', 'hide-m')}${th('estado', 'Estado')}${th('comp', 'Completa', 'hide-m')}${th('mod', 'Modificada', 'hide-m')}</div>
@@ -3531,7 +3531,7 @@ function viewSettings() {
     <p class="muted" style="margin:0">La <b>copia completa</b> (.zip) contiene todas las fichas, relaciones, croquis y fotografías. La <b>copia incremental</b> lleva también todas las fichas, pero solo las fotos que aún no han salido en ninguna copia: es la adecuada para el final de cada jornada en proyectos grandes. Si una copia es grande se divide en partes de unos 100 MB: descárguelas todas y, para restaurar, selecciónelas a la vez en «Importar copia». También se pueden importar copias .json antiguas.</p>
     <div class="row"><button class="btn p" data-act="exportjson">${ic('download')}Exportar copia completa (.zip)</button><button class="btn" data-act="exportjson" data-inc="1" ${bst.sinCopia || bst.respaldadas || bst.archivadas ? '' : 'disabled'}>${ic('download')}Copia incremental: solo lo nuevo (.zip)</button><button class="btn" data-act="exportjson" data-lite="1">Solo datos, sin fotos (.json)</button><button class="btn" data-act="importjson">${ic('upload')}Importar copia</button><button class="btn" data-act="restoremany">${ic('upload')}Restaurar desde varias copias…</button></div>
     <div class="faint" style="font-size:13px">Fotos sin copia todavía: <b>${bst.sinCopia}</b>${bst.sinCopia ? ' (' + fmtMB(bst.sinCopiaBytes) + ')' : ''} · ya incluidas en alguna copia: ${bst.respaldadas}${bst.archivadas ? ' · archivadas (solo miniatura): ' + bst.archivadas : ''}${p.lastFullBackup ? ' · última copia completa: ' + fmtDT(p.lastFullBackup) : ''}</div>
-    <div class="row"><button class="btn p" data-act="exportmemoriadocx">${ic('file')}Descargar Memoria Técnica (.docx)</button><button class="btn" data-act="printbook">${ic('book')}Libro de registro oficial (PDF)</button></div>
+    <div class="row"><button class="btn p" data-act="exportmemoriadocx">${ic('file')}Descargar Memoria Técnica (.docx)</button><button class="btn" data-act="printbook">${ic('book')}Libro de registro oficial (PDF)</button><button class="btn" data-act="printfichas">${ic('print')}Imprimir fichas (PDF)</button></div>
     <div class="row"><button class="btn" data-act="exportcsv">${ic('table')}Exportar CSV (UEs)</button><button class="btn" data-act="exportgeojson">${ic('pin')}Exportar capa GeoJSON (QGIS)</button></div>
     <div class="faint" style="font-size:13px">Última copia: ${p.lastBackup ? fmtDT(p.lastBackup) : 'ninguna'} · ${nimg} imágenes en el proyecto · <span id="quota">calculando espacio…</span></div></div></section>
   <section class="panel"><header><h2>Proyectos</h2><div class="sp"><button class="btn s p" data-act="newproject">${ic('plus', 15)}Nuevo</button></div></header><div class="list">${S.projects.map(x => `<div class="it" style="cursor:default"><span style="flex:1;min-width:0"><b>${esc(x.name)}</b>${x.example ? ' <span class="tag">ejemplo</span>' : ''}<br><span class="faint" style="font-size:12.5px">${x.records.length} fichas · ${ago(x.updatedAt)}</span></span>${x.id === S.pid ? '<span class="tag st-completa st">Abierto</span>' : `<button class="btn s" data-act="openproject" data-id="${x.id}">Abrir</button>`}<button class="btn s ic d" data-act="delproject" data-id="${x.id}" aria-label="Borrar proyecto">${ic('trash', 15)}</button></div>`).join('')}</div></section></div>
@@ -4230,10 +4230,10 @@ html,body{margin:0;background:#fff;color:#000}
 body{font:8.4pt/1.25 Arial,Helvetica,sans-serif}
 .sheet{width:190mm;margin:0 auto;page-break-after:always;break-after:page}
 .sheet:last-child{page-break-after:auto;break-after:auto}
-.hd{display:flex;align-items:center;margin-bottom:2mm;gap:5mm}
+.hd{display:flex;align-items:center;margin-bottom:2.2mm;gap:5mm;border-bottom:1.2pt solid #000;padding-bottom:1.6mm}
 .hd img.lg{height:13mm;width:auto}
-.hd h1{font-size:13pt;margin:0;flex:1;font-weight:bold}
-.hd .au{font-size:8pt;align-self:flex-start;min-width:40mm}
+.hd h1{font-size:13pt;margin:0;flex:1;font-weight:bold;letter-spacing:.15mm}
+.hd .au{font-size:8pt;align-self:flex-start;min-width:40mm;text-align:right;line-height:1.45}
 .hd .au b{font-weight:normal}
 .hd .sub{font-size:9pt;font-weight:normal;display:block;margin-top:.5mm}
 .bx{border:1.3pt solid #000;padding:1.5mm 2mm;margin-bottom:1.6mm;break-inside:avoid}
@@ -4278,12 +4278,49 @@ th{font-size:7.4pt;background:#eee}
 .pl img{height:auto}
 .kv{font-size:8pt}.kv b{font-weight:bold}
 .hs{display:flex;justify-content:center}.hs svg{width:auto;height:auto;max-width:100%;max-height:172mm;display:block}
-.annex{display:grid;grid-template-columns:1fr 1fr;gap:4mm}
-.annex .fr{height:78mm;border:1pt solid #000}
+/* Fichas: cada hoja ocupa exactamente una página A4; el bloque «grow» absorbe el espacio libre y el pie queda abajo. */
+.sheet.pg{height:277mm;display:flex;flex-direction:column}
+.sheet.pg>*{flex-shrink:0}
+.sheet.pg>.grow{flex:1 1 auto;display:flex;flex-direction:column}
+.sheet.pg>.grow>.txt,.sheet.pg>.grow>.gtxt{flex:1 1 auto}
+.sheet.pg>.r.cro.grow{flex-direction:row}
+.sheet.pg>.mgrid.grow{display:grid}
+.sheet.pg.over{height:auto}
+.pfoot{margin-top:auto;padding-top:1.2mm;border-top:.6pt solid #777;display:flex;justify-content:space-between;gap:4mm;font-size:6.8pt;color:#333}
+.pfoot span:nth-child(2){text-align:center}.pfoot span:last-child{text-align:right;white-space:nowrap}
+.pfoot b{color:#000}.pfoot i{font-style:normal}
+.ctr{text-align:center}
+/* Marcos de imagen: la foto se ajusta sin deformarse y centrada sobre gris claro. */
+.phf{position:relative;background:#f1f1f1;border:.5pt solid #b5b5b5;overflow:hidden}
+.phf>.pim,.fr.fill>.pim{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
+.fr.fill{position:relative;flex:1 1 auto}
+.cap{height:6mm;overflow:hidden;font-size:6.8pt;line-height:1.25;color:#222;text-align:center;margin-top:.6mm;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cap.more{height:auto;font-style:italic;color:#444}
+.ph2{display:grid;grid-template-columns:1fr 1fr;gap:1.6mm}
+.r.cro{gap:1.6mm;align-items:stretch;margin-bottom:1.6mm}.r.cro>.bx{margin:0}
+.cbx{flex:1;display:flex;flex-direction:column}
+.cotb{padding:1mm}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:1.6mm;margin-bottom:1.6mm}
+.mcol{display:flex;flex-direction:column;gap:1.6mm}.mcol>.bx{margin:0}
+.mcol>.bx.fx{flex:1;display:flex;flex-direction:column}
+.mcol>.bx.fx>.gtxt{flex:1}
+/* Anexo fotográfico: 6 fotos por página. */
+.annex{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:79mm;gap:4mm}
+.annex figure{margin:0;display:flex;flex-direction:column}
+.annex .phf{flex:1}
+.annex figcaption{font-size:7.4pt;line-height:1.25;height:6.6mm;overflow:hidden;margin-top:1mm;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+/* Portada e índice */
+.cover h2{font-size:20pt;margin:6mm 0 1mm;letter-spacing:.2mm}
+.cover .sub2{font-size:11pt;margin-bottom:5mm}
+.cover .meta{display:grid;grid-template-columns:38mm 1fr;gap:1mm 3mm;font-size:8.6pt;margin-bottom:4mm}
+.cover .meta b{font-weight:bold}
+.idx td,.idx th{font-size:7.6pt;padding:.6mm 1.4mm;height:5.2mm;vertical-align:middle}
+.idx td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .no-print-note{display:none}
 @media screen{
   body{background:#e9ebea;padding:16px}
   .sheet{background:#fff;padding:9mm 10mm;margin-bottom:14px;box-shadow:0 2px 12px rgba(0,0,0,.2);width:210mm}
+  .sheet.pg{height:295mm}.sheet.pg.over{height:auto}
   .no-print-note{display:flex;gap:12px;align-items:center;max-width:210mm;margin:0 auto 14px;padding:10px 14px;background:#16625E;color:#fff;border-radius:6px;font:14px Arial}
   .no-print-note button{margin-left:auto;padding:8px 14px;border:0;border-radius:5px;font-weight:bold;cursor:pointer}
 }
@@ -4294,10 +4331,15 @@ const pc = (l, t, fl = 1) => `<div class="c" style="flex:${fl}"><b>${l}</b>${pv(
 const cb = on => `<i class="cb ${on ? 'on' : ''}"></i>`;
 const pim = id => id && imgSrc(id) ? `<img class="pim" src="${imgSrc(id)}">` : '';
 const photoList = (r, path) => getList(r, path).filter(f => f.img && imgSrc(f.img));
+// Línea del proyecto en cabeceras y pies: yacimiento (o nombre) · municipio · acrónimo
+const projLine = p => [p.meta.yacimiento || p.name, p.meta.municipio, p.meta.acronimo].filter(Boolean).join(' · ');
 function phead(r, p, title) {
-  if (r.type === 'muraria') return `<div class="hd"><img class="lg" src="${LOGO}" alt=""><h1>CATA MURARIA Nº ${esc(fcm(r.num))}<span class="sub">${esc([p.meta.direccion, p.meta.municipio].filter(Boolean).join(', ') || p.name)}</span></h1><div class="au"><b>Autor</b> ${esc(r.autor)}<br><b>Fecha</b> ${esc(fmtDate(r.fecha))}</div></div>`;
-  return `<div class="hd"><img class="lg" src="${LOGO}" alt=""><h1>${title}</h1><div class="au"><b>Autor</b> ${esc(r.autor)}</div></div>`;
+  if (r.type === 'muraria') return `<div class="hd"><img class="lg" src="${LOGO}" alt=""><h1>${title || 'CATA MURARIA Nº ' + esc(fcm(r.num))}<span class="sub">${esc([p.meta.yacimiento || p.name, [p.meta.direccion, p.meta.municipio].filter(Boolean).join(', ')].filter(Boolean).join(' · '))}</span></h1><div class="au"><b>Autor</b> ${esc(r.autor)}<br><b>Fecha</b> ${esc(fmtDate(r.fecha))}</div></div>`;
+  const z = zonas(p).length ? zonaOf(p, r.ue) : null;
+  return `<div class="hd"><img class="lg" src="${LOGO}" alt=""><h1>${title}<span class="sub">${esc(projLine(p))}${z ? ' · ' + esc(z.n) : ''}</span></h1><div class="au"><b>Autor</b> ${esc(r.autor)}</div></div>`;
 }
+// Etiqueta de la ficha para pies e índice.
+const recLabel = r => r.type === 'muraria' ? 'Cata muraria ' + fcm(r.num) : `UE ${fu(r.ue)} · ${r.type === 'estrato' ? (r.claseUE === 'negativa' ? 'Corte (UE negativa)' : 'Estrato') : TIPOS[r.type].label}`;
 function pident(r) {
   const tipo = r.type === 'estrato'
     ? `<div class="c" style="flex:1.1"><b>Tipo</b><div style="padding-top:.4mm;font-size:7.8pt;line-height:1.7">${cb(r.naturaleza === 'natural')}Natural<br>${cb(r.naturaleza === 'antropico')}Antrópico</div></div>`
@@ -4311,19 +4353,36 @@ function prel(r) {
   const row = (a, b) => `<tr><td class="l">${REL_BY[a].l}</td><td class="n">${r.rel[a].map(x => fu(x)).join(', ')}</td><td class="l">${REL_BY[b].l}</td><td class="n">${r.rel[b].map(x => fu(x)).join(', ')}</td></tr>`;
   return `<div class="bx es"><div class="vt">ESTRATIGRAFÍA</div><table>${row('igual', 'equivale')}${row('seLeApoya', 'seApoyaEn')}${row('cubiertoPor', 'rellena')}${row('rellenadoPor', 'cubre')}${row('cortadoPor', 'corta')}</table></div>`;
 }
+// Bloque de fotos de la ficha: hasta dos fotos en marcos iguales con su pie, y el plano de localización a la misma altura.
 function pfotos(r, h = 64) {
-  const f = photoList(r, 'fotos'); const loc = photoList(r, 'localizacionImg');
-  const inner = !f.length ? '' : f.length === 1 ? `<div class="fr" style="height:${h}mm">${pim(phImg(f[0]))}</div>${f[0].cap ? `<div class="cap">${esc(f[0].cap)}</div>` : ''}` : `<div class="ph2" style="height:${h}mm">${f.slice(0, 4).map(x => `<div class="fr">${pim(phImg(x))}</div>`).join('')}</div><div class="cap">${f.length > 4 ? `+${f.length - 4} fotografías en el anexo` : 'Pies de foto en el anexo fotográfico'}</div>`;
-  return `<div class="two"><div class="bx"><div class="lab" style="text-align:center">Foto</div>${inner || `<div style="height:${h}mm"></div>`}</div><div class="bx"><div class="lab" style="text-align:center">Localización</div><div class="fr" style="height:${h}mm">${loc.length ? pim(phImg(loc[0])) : ''}</div></div></div>`;
+  const f = photoList(r, 'fotos'); const loc = photoList(r, 'localizacionImg'); const fh = h - 7.2;
+  const frame = x => `<div class="phf" style="height:${fh}mm">${x ? pim(phImg(x)) : ''}</div>`;
+  const label = !f.length ? 'Fotografía' : f.length === 1 ? 'Fotografía' : `Fotografías${f.length > 2 ? ` (1 y 2 de ${f.length}; todas en el anexo fotográfico)` : ''}`;
+  const inner = f.length < 2 ? `${frame(f[0])}<div class="cap">${esc((f[0] && f[0].cap) || '')}</div>` : `<div class="ph2">${f.slice(0, 2).map((x, i) => `<div>${frame(x)}<div class="cap">${i + 1}. ${esc(x.cap || '')}</div></div>`).join('')}</div>`;
+  return `<div class="two"><div class="bx" style="flex:1.55"><div class="lab ctr">${label}</div>${inner}</div><div class="bx"><div class="lab ctr">Localización</div>${frame(loc[0])}<div class="cap">${esc((loc[0] && loc[0].cap) || '')}</div></div></div>`;
 }
-function pcroquis(r, h = 100, letters = false) {
+// Croquis y cotas. Con grow, el croquis crece hasta ocupar el espacio libre de la hoja (mínimo h mm).
+function pcroquis(r, h = 100, letters = false, grow = false) {
   const c = r.croquis && r.croquis.img && imgSrc(r.croquis.img);
   const rows = Array.from({ length: Math.max(letters ? 15 : 14, r.cotas.length) }, (_, i) => r.cotas[i] || { sup: '', inf: '' });
-  return `<div class="r" style="gap:1.6mm"><div class="bx" style="flex:1;margin:0"><div class="lab" style="text-align:center">Croquis</div><div class="fr" style="height:${h}mm">${c ? pim(r.croquis.img) : ''}</div></div><div class="bx" style="width:${letters ? 44 : 37}mm;margin:0;padding:1mm"><div class="lab" style="text-align:center;font-size:9pt">Cotas</div><table class="cot"><tr>${letters ? '<th></th>' : ''}<th>Superiores</th><th>Inferiores</th></tr>${rows.map((x, i) => `<tr>${letters ? `<td style="width:4mm;text-align:center;font-weight:bold">${cotaLetter(i)}</td>` : ''}<td>${esc(x.sup)}</td><td>${esc(x.inf)}</td></tr>`).join('')}</table></div></div>`;
+  return `<div class="r cro${grow ? ' grow' : ''}"><div class="bx cbx"><div class="lab ctr">Croquis</div><div class="fr fill" style="${grow ? 'min-height' : 'height'}:${h}mm">${c ? pim(r.croquis.img) : ''}</div></div><div class="bx cotb" style="width:${letters ? 44 : 37}mm"><div class="lab" style="text-align:center;font-size:9pt">Cotas</div><table class="cot"><tr>${letters ? '<th></th>' : ''}<th>Superiores</th><th>Inferiores</th></tr>${rows.map((x, i) => `<tr>${letters ? `<td style="width:4mm;text-align:center;font-weight:bold">${cotaLetter(i)}</td>` : ''}<td>${esc(x.sup)}</td><td>${esc(x.inf)}</td></tr>`).join('')}</table></div></div>`;
 }
+// Anexo fotográfico: todas las fotos de la ficha, 6 por página, con su número y pie.
 function pannex(r) {
-  const f = photoList(r, 'fotos'); if (f.length < 2) return '';
-  return `<div class="sheet"><div class="hd"><img class="lg" src="${LOGO}" alt=""><h1>${r.type === 'muraria' ? 'CATA MURARIA Nº ' + esc(fcm(r.num)) : 'UE ' + esc(fu(r.ue))} · Anexo fotográfico</h1></div><div class="annex">${f.map((x, i) => `<div><div class="fr">${pim(phImg(x))}</div><div class="cap">${i + 1}. ${esc(x.cap || '')}</div></div>`).join('')}</div></div>`;
+  const f = photoList(r, 'fotos'); if (f.length < 3) return ''; // con 1 o 2 fotos ya van en la ficha con su pie
+  const p = P(), per = 6, n = Math.ceil(f.length / per); let s = '';
+  for (let k = 0; k < n; k++) {
+    const part = f.slice(k * per, k * per + per);
+    s += `<div class="sheet"><div class="hd"><img class="lg" src="${LOGO}" alt=""><h1>${r.type === 'muraria' ? 'CATA MURARIA Nº ' + esc(fcm(r.num)) : 'UE ' + esc(fu(r.ue))} · Anexo fotográfico${n > 1 ? ` (${k + 1}/${n})` : ''}<span class="sub">${esc(projLine(p))}</span></h1></div><div class="annex">${part.map((x, i) => `<figure><div class="phf">${pim(phImg(x))}</div><figcaption><b>${k * per + i + 1}.</b> ${esc(x.cap || '')}</figcaption></figure>`).join('')}</div></div>`;
+  }
+  return s;
+}
+// Láminas de referencia de la ficha original, en hoja propia.
+function platesSheet(r, p) {
+  const head = phead(r, p, 'LÁMINAS DE REFERENCIA · UE ' + esc(fu(r.ue)));
+  // Las del estrato (una franja) van al pie de su hoja 2, como en la ficha original.
+  if (r.type === 'estructura') return `<div class="sheet">${head}<div class="bx"><img class="pim" src="${PLATES.ladrillo}" style="width:100%;max-height:58mm"></div><div class="two"><div class="bx"><img class="pim" src="${PLATES.piedra}" style="max-height:58mm"></div><div class="bx"><img class="pim" src="${PLATES.labra}" style="max-height:58mm"></div></div><div class="two"><div class="bx"><img class="pim" src="${PLATES.encofrada}" style="max-height:46mm"></div><div class="bx"><img class="pim" src="${PLATES.tapias}" style="max-height:46mm"></div></div><div class="bx"><img class="pim" src="${PLATES.pavimentos}" style="width:100%;max-height:60mm"></div></div>`;
+  return '';
 }
 function matsPrint(r) {
   return `<div class="mat">${MATERIALES.map(g => `<div class="g"><h4>${g.g}</h4>${g.n.map(([n, l]) => `<div class="i">${cb(r.mats[n])}${n} ${esc(l)}</div>`).join('')}</div>`).join('')}<div class="g"><h4>Otras cerámicas</h4>${(r.matsOtras.filter(Boolean).length ? r.matsOtras.filter(Boolean) : ['', '', '']).map(m => `<div class="i">${cb(!!m)}${esc(m)}</div>`).join('')}</div></div>`;
@@ -4348,18 +4407,18 @@ function sheetEstrato(r, p, o) {
   const p1 = `<div class="sheet">${phead(r, p, sheetTitle)}${pident(r)}
   ${corteBox}
   ${sedBox}
-  <div class="bx nb"><div class="ttl">Descripción</div><div class="txt" style="min-height:27mm">${esc(r.descripcion)}</div></div>
+  <div class="bx nb grow"><div class="ttl">Descripción</div><div class="txt" style="min-height:27mm">${esc(r.descripcion)}</div></div>
   <div class="bx nb"><div class="r" style="margin:0 0 1mm"><div class="ttl" style="margin:0">Interpretación</div><div style="font-size:7.8pt;margin-left:6mm">${INTERP.map(([k, l]) => `<span style="margin-right:3mm">${l}${cb(r.interp[k])}</span>`).join('')}</div></div><div class="txt" style="min-height:16mm">${esc(r.interpretacion)}</div></div>
   ${pfotos(r, 50)}${prel(r)}</div>`;
   const cc = (id, l) => `<span style="margin-right:3mm">${l}${cb(id)}</span>`;
-  const p2 = `<div class="sheet">${pcroquis(r, 78)}
+  const p2 = `<div class="sheet">${phead(r, p, sheetTitle + ' · UE ' + esc(fu(r.ue)))}${pcroquis(r, o.plates ? 40 : 70, false, true)}
   <div class="bx"><div class="r" style="margin:0;flex-wrap:wrap">${pc('Téc. de exc.', r.tec, 1.6)}<div class="c"><b>Muestras</b>${cc(r.muestras === 'si', 'Sí')}${cc(r.muestras === 'no', 'No')}</div>${pc('Cantidad', r.muestrasCant, 1)}${pc('Tipo', r.muestrasTipo, 1.2)}</div>
    <div class="r" style="margin:1.4mm 0 0"><div class="c"><b>Cribado</b>${cc(r.cribado === 'si', 'Sí')}${cc(r.cribado === 'no', 'No')}</div>${pc('Cantidad', r.cribadoCant, 1)}<div class="c"><b>Técnica</b>${cc(r.cribadoTec === 'seco', 'Seco')}${cc(r.cribadoTec === 'agua', 'Agua')}</div></div></div>
   <div class="bx"><div class="lab" style="text-align:center;margin-bottom:1mm">Materiales recuperados en el estrato</div><div class="scale"><b>Volumen de material</b>${VOL.map(([v, l, d]) => `<span>${cb(String(r.volumen) === v)}${v}. ${l}${d ? ' (' + d + ')' : ''}</span>`).join('')}</div></div>
   <div class="bx">${matsPrint(r)}</div>
   <div class="bx nb"><div class="lab">Comentario</div><div class="txt" style="min-height:10mm">${esc(r.comentario)}</div></div>
   ${o.plates ? `<div class="bx"><div class="pl"><img src="${PLATES.pautasFina}" style="width:66%"><img src="${PLATES.pautasGruesa}" style="width:31%"></div></div>` : ''}</div>`;
-  return p1 + p2 + pannex(r);
+  return p1 + p2 + (o.annex === false ? '' : pannex(r));
 }
 function fabricaPrint(r) {
   const f = r.fab, u = f.usa; const kv = (l, v) => v ? `<div><b>${l}:</b> ${esc(v)}</div>` : '';
@@ -4373,26 +4432,60 @@ function fabricaPrint(r) {
 function sheetEstructura(r, p, o) {
   const d = r.fab.ladrillo.dims; const rows = Array.from({ length: Math.max(14, d.length) }, (_, i) => d[i] || { l: '', a: '', g: '' });
   const p1 = `<div class="sheet">${phead(r, p, 'FICHA DE ESTRUCTURA')}${pident(r)}
-  <div class="bx nb"><div class="ttl">Descripción</div><div class="txt" style="min-height:46mm">${esc(r.descripcion)}</div></div>
+  <div class="bx nb grow"><div class="ttl">Descripción</div><div class="txt" style="min-height:40mm">${esc(r.descripcion)}</div></div>
   <div class="bx nb"><div class="ttl">Interpretación</div><div class="txt" style="min-height:26mm">${esc(r.interpretacion)}</div></div>
   <div class="bx"><div class="r" style="margin:0">${pc('Aparejo', r.aparejo, 1)}${pc('Dimensiones', r.dimensiones, 2.4)}</div></div>
   ${pfotos(r, 62)}${prel(r)}</div>`;
-  const p2 = `<div class="sheet">${pcroquis(r, 92)}<div class="r" style="gap:1.6mm"><div style="flex:1;min-width:0">${fabricaPrint(r)}</div>${r.fab.usa.ladrillo ? `<div class="bx" style="width:44mm;padding:1mm;margin-bottom:1.6mm"><div class="lab" style="text-align:center">Dim. ladrillos (mm)</div><table class="cot"><tr><th>Largo</th><th>Ancho</th><th>Grueso</th></tr>${rows.map(x => `<tr><td>${esc(x.l)}</td><td>${esc(x.a)}</td><td>${esc(x.g)}</td></tr>`).join('')}</table></div>` : ''}</div>
-  ${o.plates ? `<div class="bx"><img class="pim" src="${PLATES.ladrillo}" style="width:100%;max-height:60mm"></div><div class="two"><div class="bx"><img class="pim" src="${PLATES.piedra}" style="max-height:62mm"></div><div class="bx"><img class="pim" src="${PLATES.labra}" style="max-height:62mm"></div></div><div class="two"><div class="bx"><img class="pim" src="${PLATES.encofrada}" style="max-height:50mm"></div><div class="bx"><img class="pim" src="${PLATES.tapias}" style="max-height:50mm"></div></div><div class="bx"><img class="pim" src="${PLATES.pavimentos}" style="width:100%"></div>` : ''}</div>`;
-  return p1 + p2 + pannex(r);
+  const p2 = `<div class="sheet">${phead(r, p, 'FICHA DE ESTRUCTURA · UE ' + esc(fu(r.ue)))}${pcroquis(r, 90, false, true)}<div class="r" style="gap:1.6mm"><div style="flex:1;min-width:0">${fabricaPrint(r)}</div>${r.fab.usa.ladrillo ? `<div class="bx" style="width:44mm;padding:1mm;margin-bottom:1.6mm"><div class="lab" style="text-align:center">Dim. ladrillos (mm)</div><table class="cot"><tr><th>Largo</th><th>Ancho</th><th>Grueso</th></tr>${rows.map(x => `<tr><td>${esc(x.l)}</td><td>${esc(x.a)}</td><td>${esc(x.g)}</td></tr>`).join('')}</table></div>` : ''}</div>
+  </div>`;
+  return p1 + p2 + (o.annex === false ? '' : pannex(r));
 }
-function sheetMuraria(r, p) {
+function sheetMuraria(r, p, o = {}) {
   const pl = photoList(r, 'fotoPlanta'), se = photoList(r, 'fotoSeccion'), hi = photoList(r, 'harrisImg'), fo = photoList(r, 'fotos');
   const svg = r.ues.length ? harrisStatic(p, { scope: new Set(r.ues), reduce: true, missing: true }) : '';
-  const box = (t, inner, h) => `<div class="bx" style="margin-bottom:1.6mm"><div class="lab" style="text-align:center">${t}</div><div class="fr" style="height:${h}mm">${inner}</div></div>`;
+  // Columna derecha: planta y sección crecen a partes iguales; columna izquierda: la descripción crece.
+  const pbx = (t, x) => `<div class="bx fx"><div class="lab ctr">${t}</div><div class="fr fill" style="min-height:52mm">${x ? pim(phImg(x)) : ''}</div></div>`;
+  const fl = fo.length > 2 ? `Fotografías (1 y 2 de ${fo.length}; todas en el anexo fotográfico)` : 'Fotografías';
   return `<div class="sheet">${phead(r, p)}
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.6mm"><div>
+  <div class="mgrid grow"><div class="mcol">
     <div class="bx"><div class="r" style="margin:0 0 1.4mm">${pc('Ubicación', r.ubicacion)}</div><div class="r" style="margin:0 0 1.4mm">${pc('Cronología principal', r.cronPrincipal)}</div><div class="r" style="margin:0">${pc('Cronologías secundarias', r.cronSecundarias)}</div></div>
-    <div class="bx nb"><div class="lab">Descripción:</div><div class="txt" style="min-height:58mm">${esc(r.descripcion)}</div><div class="lab" style="margin-top:3mm">Interpretación:</div><div class="txt" style="min-height:34mm">${esc(r.interpretacion)}</div></div>
-  </div><div>${box('Foto planta', pl.length ? pim(phImg(pl[0])) : '', 76)}${box('Foto sección', se.length ? pim(phImg(se[0])) : '', 76)}</div></div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.6mm"><div class="bx" style="margin:0"><div class="lab">Harris:</div><div class="hs fr" style="min-height:56mm">${svg || (hi.length ? pim(phImg(hi[0])) : '')}</div></div><div class="bx" style="margin:0"><div class="lab" style="text-align:center">Foto</div><div class="ph2" style="height:56mm">${fo.slice(0, 2).map(x => `<div><div class="fr" style="height:50mm">${pim(phImg(x))}</div><div class="cap">${esc(x.cap || '')}</div></div>`).join('')}</div></div></div></div>${pannex(r)}`;
+    <div class="bx nb fx"><div class="ttl">Descripción</div><div class="txt gtxt" style="min-height:40mm">${esc(r.descripcion)}</div><div class="ttl" style="margin-top:2.5mm">Interpretación</div><div class="txt" style="min-height:24mm">${esc(r.interpretacion)}</div></div>
+  </div><div class="mcol">${pbx('Foto de planta', pl[0])}${pbx('Foto de sección', se[0])}</div></div>
+  <div class="mgrid" style="margin-bottom:0"><div class="bx" style="margin:0"><div class="lab">Matriz de Harris de la cata</div><div class="hs fr" style="height:62mm">${svg || (hi.length ? pim(phImg(hi[0])) : '')}</div></div><div class="bx" style="margin:0"><div class="lab ctr">${fl}</div><div class="ph2">${(fo.length ? fo.slice(0, 2) : [null, null]).map((x, i) => `<div><div class="phf" style="height:55mm">${x ? pim(phImg(x)) : ''}</div><div class="cap">${x ? `${i + 1}. ${esc(x.cap || '')}` : ''}</div></div>`).join('')}</div></div></div></div>${o.annex === false ? '' : pannex(r)}`;
 }
-function sheetsFor(r, p, o) { return r.type === 'estrato' ? sheetEstrato(r, p, o) : r.type === 'estructura' ? sheetEstructura(r, p, o) : r.type === 'esqueleto' ? sheetEsqueleto(r, p, o) : sheetMuraria(r, p); }
+function sheetsFor(r, p, o = {}) { return (r.type === 'estrato' ? sheetEstrato(r, p, o) : r.type === 'estructura' ? sheetEstructura(r, p, o) : r.type === 'esqueleto' ? sheetEsqueleto(r, p, o) : sheetMuraria(r, p, o)) + (o.plates ? platesSheet(r, p) : ''); }
+const SHEET_TAG = '<div class="sheet">';
+const countSheets = h => h.split(SHEET_TAG).length - 1;
+// Convierte las hojas de una ficha en páginas fijas («pg») y añade el pie: proyecto · ficha · hoja k de n · página.
+function withFooters(html, label, p, recId) {
+  const parts = html.split(SHEET_TAG); const n = parts.length - 1; let out = parts[0];
+  const foot = `<div class="pfoot"><span>${esc(projLine(p))}</span><span><b>${esc(label)}</b><i class="pf-h"></i></span><span class="pf-p"></span></div>`;
+  for (let k = 1; k <= n; k++) {
+    const part = parts[k]; const at = part.lastIndexOf('</div>');
+    out += `<div class="sheet pg" data-rec="${esc(recId)}">` + part.slice(0, at) + foot + part.slice(at);
+  }
+  return out;
+}
+// Portada con los datos del proyecto e índice de fichas con sus páginas.
+const IDX_FIRST = 30, IDX_NEXT = 44;
+const coverPages = n => n <= IDX_FIRST ? 1 : 1 + Math.ceil((n - IDX_FIRST) / IDX_NEXT);
+function coverHTML(p, index, desc, total) {
+  const m = p.meta; const pages = coverPages(index.length); let s = '';
+  const meta = [['Yacimiento', m.yacimiento], ['Dirección', [m.direccion, m.municipio].filter(Boolean).join(', ')], ['Dirección arqueológica', m.director], ['Promotor/a', m.promotor], ['Expediente', m.expediente], ['Campaña', m.anio], ['Acrónimo', m.acronimo]].filter(x => x[1]);
+  const row = x => `<tr><td style="font-weight:bold;white-space:nowrap">${esc(x.r.type === 'muraria' ? 'CM ' + fcm(x.r.num) : 'UE ' + fu(x.r.ue))}</td><td>${esc(recLabel(x.r).split(' · ')[1] || 'Cata muraria')}</td><td>${esc(x.r.hecho || '')}</td><td>${esc(x.r.fase || '')}</td><td>${esc((t => t.length > 80 ? t.slice(0, 80).replace(/\s+\S*$/, '') + '…' : t)(((x.r.interpretacion || x.r.descripcion || '') + '').replace(/\s+/g, ' ').trim()))}</td><td class="n" data-idx="${esc(x.r.id)}">${x.from === x.to ? x.from : x.from + '–' + x.to}</td></tr>`;
+  const thead = '<tr><th style="width:20mm">Ficha</th><th style="width:30mm">Tipo</th><th style="width:16mm">Hecho</th><th style="width:30mm">Fase</th><th>Definición</th><th style="width:16mm;text-align:right">Páginas</th></tr>';
+  for (let k = 0; k < pages; k++) {
+    const rows = k === 0 ? index.slice(0, IDX_FIRST) : index.slice(IDX_FIRST + (k - 1) * IDX_NEXT, IDX_FIRST + k * IDX_NEXT);
+    const top = k === 0 ? `<div class="cover"><h2>${esc(p.name)}</h2><div class="sub2">Fichas de registro · ${esc(desc)}</div><div class="meta">${meta.map(([l, v]) => `<b>${l}</b><span>${esc(v)}</span>`).join('')}<b>Contenido</b><span>${index.length} ficha${index.length > 1 ? 's' : ''} · <span id="pg-total">${total}</span> páginas · impreso el ${esc(fmtDate(today()))}</span></div></div>` : '';
+    s += `<div class="sheet pg" data-rec="__indice"><div class="hd"><img class="lg" src="${LOGO}" alt=""><h1>${k === 0 ? 'FICHAS DE REGISTRO' : 'ÍNDICE DE FICHAS (continuación)'}<span class="sub">${esc(projLine(p))}</span></h1></div>${top}<table class="idx">${thead}${rows.map(row).join('')}</table><div class="pfoot"><span>${esc(projLine(p))}</span><span><b>Índice</b><i class="pf-h"></i></span><span class="pf-p"></span></div></div>`;
+  }
+  return s;
+}
+// Hojas de páginas estimadas de una ficha (para el resumen del diálogo de impresión).
+function estimateSheets(r, o) {
+  const base = { estrato: 2, estructura: 2, esqueleto: 3, muraria: 1 }[r.type] || 1; const f = photoList(r, 'fotos').length;
+  return base + (o.annex !== false && f > 2 ? Math.ceil(f / 6) : 0) + (o.plates && r.type === 'estructura' ? 1 : 0);
+}
 
 function bookHTML(p, recs) {
   const rows = recs.map(r => `<tr><td class="mono" style="font-weight:bold">${esc(recKey(r))}</td><td>${TIPOS[r.type].label}</td><td>${esc(r.hecho)}</td><td>${esc(r.localizacion || r.ubicacion || '')}</td><td>${esc((r.descripcion || '').replace(/\s+/g, ' ').slice(0, 170))}</td><td>${esc((r.interpretacion || '').replace(/\s+/g, ' ').slice(0, 90))}</td><td>${esc(r.datacion || r.cronPrincipal || '')}</td><td>${r.rel ? esc(['cubre', 'rellena', 'corta', 'seApoyaEn'].map(k => r.rel[k].length ? REL_BY[k].l.split(' ')[0] + ' ' + r.rel[k].map(x => fu(x)).join(',') : '').filter(Boolean).join('; ')) : ''}</td><td>${esc(fmtDate(r.fecha))}</td><td>${esc(r.autor)}</td></tr>`).join('');
@@ -4401,8 +4494,67 @@ function bookHTML(p, recs) {
 }
 
 /* ---- salida: iframe oculto (navegador) o archivo imprimible (artefacto) ---- */
+// Ajuste de las hojas de ficha (se ejecuta dentro del documento de impresión, antes de imprimir):
+// 1) si el texto no cabe en su página, se reduce un poco la letra de los textos largos (hasta 7,2 pt);
+// 2) si aún no cabe, el final del texto más largo pasa a una hoja de continuación con la misma cabecera y pie;
+// 3) al final se numeran las hojas de cada ficha, las páginas y el índice de la portada.
+function fitSheets() {
+  var over = function (s) { return s.scrollHeight > s.clientHeight + 2; };
+  var escH = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+  var nextPg = function (s) { var n = s.nextElementSibling; while (n && !(n.classList.contains('sheet') && n.classList.contains('pg'))) n = n.nextElementSibling; return n; };
+  function shrink(s) { var t = s.querySelectorAll('.txt'), f = 8.6, g = 0; while (over(s) && t.length && f > 7.2 && g++ < 12) { f -= .2; for (var i = 0; i < t.length; i++) t[i].style.fontSize = f + 'pt'; } }
+  // Título del texto: el rótulo (.ttl, .bh o .lab) más cercano que lo precede.
+  function nameOf(t) {
+    var sel = '.ttl,.bh,.lab';
+    for (var e = t.previousElementSibling; e; e = e.previousElementSibling) {
+      var q = e.matches(sel) ? e : e.querySelector(sel);
+      if (q) return ((q.childNodes[0] && q.childNodes[0].textContent) || q.textContent).replace(/[:\s]+$/, '').trim();
+    }
+    return 'Texto';
+  }
+  // Pasa a una hoja de continuación el final de los textos largos que no caben (del más largo al más corto).
+  function split(s) {
+    var ts = [].slice.call(s.querySelectorAll('.txt')).filter(function (x) { return x.textContent.length > 120; });
+    if (!ts.length) return false;
+    ts.sort(function (a, b) { return b.textContent.length - a.textContent.length; });
+    var CONT = '(continúa en la hoja siguiente)', moved = [];
+    for (var k = 0; k < ts.length && over(s); k++) {
+      var t = ts[k], full = t.textContent, lo = 1, hi = full.length, best = -1;
+      while (lo <= hi) { var mid = (lo + hi) >> 1; t.textContent = full.slice(0, mid) + ' […]'; if (over(s)) hi = mid - 1; else { best = mid; lo = mid + 1; } }
+      var cut = 0;
+      if (best > 0) { cut = full.lastIndexOf(' ', best); if (cut < best * .8) cut = best; if (cut < 40) cut = 0; }
+      t.textContent = cut ? full.slice(0, cut) + ' […]' : CONT;
+      if (!cut) t.style.minHeight = '5mm'; // todo el texto pasa a la continuación: la caja queda en una línea
+      moved.push({ el: t, name: nameOf(t), text: full.slice(cut).trim(), fs: t.style.fontSize || '8.6pt', pre: cut > 0 });
+    }
+    if (!moved.length) return false;
+    moved.sort(function (a, b) { return a.el.compareDocumentPosition(b.el) & 4 ? -1 : 1; }); // en el orden de la ficha
+    var c = document.createElement('div'); c.className = 'sheet pg cont'; c.setAttribute('data-rec', s.getAttribute('data-rec') || '');
+    var hd = s.querySelector('.hd'), ft = s.querySelector('.pfoot');
+    c.innerHTML = (hd ? hd.outerHTML : '') + moved.map(function (m, i) { return '<div class="bx nb' + (i === 0 ? ' grow' : '') + '"><div class="ttl">' + escH(m.name) + ' (continuación)</div><div class="txt" style="font-size:' + m.fs + '">' + (m.pre ? '[…] ' : '') + escH(m.text) + '</div></div>'; }).join('') + (ft ? ft.outerHTML : '');
+    s.parentNode.insertBefore(c, s.nextSibling);
+    return true;
+  }
+  for (var s = document.querySelector('.sheet.pg'); s; s = nextPg(s)) {
+    shrink(s); var n = 0;
+    while (over(s) && n++ < 3 && split(s)) { }
+    // Último recurso: si no hay texto que pasar a otra hoja, se reduce un poco el contenido (hasta un 80 %).
+    if (over(s)) { var rz = s.clientHeight / s.scrollHeight * .99; if (rz >= .8) [].forEach.call(s.children, function (c) { c.style.zoom = rz.toFixed(3); }); }
+    if (over(s)) s.classList.add('over');
+  }
+  var ss = [].slice.call(document.querySelectorAll('.sheet.pg')), T = ss.length, recs = {};
+  ss.forEach(function (s, i) { var r = s.getAttribute('data-rec') || ''; (recs[r] = recs[r] || []).push(i); });
+  var multi = Object.keys(recs).length > 1;
+  ss.forEach(function (s, i) {
+    var r = recs[s.getAttribute('data-rec') || ''], k = r.indexOf(i) + 1;
+    var h = s.querySelector('.pf-h'); if (h) h.textContent = r.length > 1 ? ' · hoja ' + k + ' de ' + r.length : '';
+    var p = s.querySelector('.pf-p'); if (p) p.textContent = multi ? 'Pág. ' + (i + 1) + ' de ' + T : '';
+  });
+  [].forEach.call(document.querySelectorAll('[data-idx]'), function (td) { var r = recs[td.getAttribute('data-idx')]; if (r) td.textContent = r[0] === r[r.length - 1] ? (r[0] + 1) : (r[0] + 1) + '–' + (r[r.length - 1] + 1); });
+  var tot = document.getElementById('pg-total'); if (tot) tot.textContent = T;
+}
 function fullDoc(inner, title, { landscape, auto } = {}) {
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PCSS}${PCSS_ESQ}${landscape ? '@page{size:A4 landscape;margin:9mm}' : ''}</style></head><body>${auto ? `<div class="no-print-note"><span>Para guardar como PDF: pulse «Imprimir» y elija «Guardar como PDF» como destino.</span><button onclick="window.print()">Imprimir</button></div>` : ''}${inner}${auto ? '<script>window.addEventListener("load",function(){setTimeout(function(){try{window.print()}catch(e){}},500)})<\/script>' : ''}</body></html>`;
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PCSS}${PCSS_ESQ}${landscape ? '@page{size:A4 landscape;margin:9mm}' : ''}</style></head><body>${auto ? `<div class="no-print-note"><span>Para guardar como PDF: pulse «Imprimir» y elija «Guardar como PDF» como destino.</span><button onclick="window.print()">Imprimir</button></div>` : ''}${inner}${inner.includes('sheet pg') ? `<script>window.addEventListener('load', ${fitSheets.toString()});<\/script>` : ''}${auto ? '<script>window.addEventListener("load",function(){setTimeout(function(){try{window.print()}catch(e){}},500)})<\/script>' : ''}</body></html>`;
 }
 async function outputPrint(inner, title, opt = {}) {
   if (IN_ARTIFACT) {
@@ -4416,11 +4568,18 @@ async function outputPrint(inner, title, opt = {}) {
   fr.srcdoc = fullDoc(inner, title, opt); document.body.appendChild(fr);
   fr.onload = () => { setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('No se pudo abrir el diálogo de impresión.', 'err'); } }, 350); };
 }
+// Imprime fichas en orden (UE ascendente y, al final, las catas murarias), con pie en cada hoja y,
+// si se pide, portada con índice. opt: { plates, annex, cover, desc }
 function printRecords(recs, opt = {}) {
   const p = P(); if (!recs.length) { toast('No hay fichas que imprimir.'); return; }
   recs = [...recs].sort((a, b) => recSort(a) - recSort(b));
-  const inner = recs.map(r => sheetsFor(r, p, opt)).join('');
-  const title = recs.length === 1 ? `${p.meta.acronimo || 'ficha'}-${recKey(recs[0]).replace(' ', '')}` : `fichas-${slug(p.name)}`;
+  const parts = recs.map(r => { const h = sheetsFor(r, p, opt); return { r, h, n: countSheets(h) }; });
+  const multi = recs.length > 1; const cov = opt.cover && multi ? coverPages(recs.length) : 0;
+  const total = cov + parts.reduce((a, x) => a + x.n, 0);
+  let pg = cov + 1; const index = [];
+  const body = parts.map(x => { index.push({ r: x.r, from: pg, to: pg + x.n - 1 }); const s = withFooters(x.h, recLabel(x.r), p, x.r.id); pg += x.n; return s; }).join('');
+  const inner = (cov ? coverHTML(p, index, opt.desc || 'todas las fichas', total) : '') + body;
+  const title = recs.length === 1 ? `${p.meta.acronimo || 'ficha'}-${recKey(recs[0]).replace(/[\s.]/g, '')}` : `fichas-${slug(p.name)}${opt.fileTag ? '-' + opt.fileTag : ''}`;
   outputPrint(inner, title);
 }
 async function askPlates() {
@@ -4449,7 +4608,7 @@ const PCSS_ESQ = `
 .skel .skl{font:bold 12px Arial;fill:#000}
 .dt{table-layout:fixed;margin-bottom:1mm}.dt th{font-size:5.4pt;padding:.2mm 0;text-align:center}.dt td{font-size:6.2pt;text-align:center;padding:.2mm 0;height:3.7mm}.dt td.w{font-size:5.8pt;font-style:italic}
 .dt th:nth-child(9),.dt td:nth-child(9){border-left:1.7pt solid #000}.dt.dc th:nth-child(6),.dt.dc td:nth-child(6){border-left:1.7pt solid #000}.dt.dc th:nth-child(9),.dt.dc td:nth-child(9){border-left:1pt solid #000}
-.mt td,.mt th{font-size:7pt;padding:.3mm 1mm}.mt td.v{height:4.2mm;font-family:"Courier New",monospace;text-align:right}.mt th.bn2{background:#000;color:#fff;text-align:center;font-size:7.6pt}
+.mt td,.mt th{font-size:7pt;padding:.25mm 1mm}.mt td.v{height:3.85mm;font-family:"Courier New",monospace;text-align:right}.mt th.bn2{background:#000;color:#fff;text-align:center;font-size:7.6pt}
 .aj td,.aj th{font-size:7.4pt;height:5mm}
 .k2{font-size:7.6pt;line-height:1.55}.k2 b{font-weight:bold}
 .blank{border-bottom:.6pt solid #000;display:inline-block;min-width:14mm}
@@ -4495,12 +4654,12 @@ function sheetEsqueleto(r, p, o) {
     ${inc ? `<div class="k2" style="margin-top:1.2mm"><b>Cremación:</b> peso ${esc(e.crem.peso) || '—'} g · color: ${esc(checked(ESQ_CREM_COLOR, e.crem.color).join(', ') || '—')} · aspecto: ${esc(checked(ESQ_CREM_ASP, e.crem.aspecto).join(', ') || '—')}${e.crem.huesos ? ' · huesos: ' + esc(e.crem.huesos) : ''}</div>` : ''}</div>`;
   const taf = checked(ESQ_TAFO, e.tafo);
   const p1 = `<div class="sheet">${phead(r, p, 'FICHA DE ESQUELETO')}${pidentEsq(r)}${dsp}${ritual}
-  <div class="bx nb"><div class="ttl">Descripción del esqueleto y del enterramiento</div><div class="txt" style="min-height:50mm">${esc(r.descripcion)}</div>${taf.length || e.colorHuesos ? `<div class="tafo"><b>Tafonomía:</b> ${esc(taf.join('; ') || '—')}${e.colorHuesos ? ' · <b>Coloración de los huesos:</b> ' + esc(e.colorHuesos) : ''}</div>` : ''}</div>
+  <div class="bx nb grow"><div class="ttl">Descripción del esqueleto y del enterramiento</div><div class="txt" style="min-height:40mm">${esc(r.descripcion)}</div>${taf.length || e.colorHuesos ? `<div class="tafo"><b>Tafonomía:</b> ${esc(taf.join('; ') || '—')}${e.colorHuesos ? ' · <b>Coloración de los huesos:</b> ' + esc(e.colorHuesos) : ''}</div>` : ''}</div>
   <div class="bx nb"><div class="ttl">Interpretación</div><div class="txt" style="min-height:15mm">${esc(r.interpretacion)}</div></div>${prel(r)}</div>`;
 
   const ctx = e.ctx; const ue = a => a.length ? a.map(x => fu(x)).join(', ') : '';
   const aj = e.ajuar.items.filter(x => x.obj || x.mat || x.pos || x.t); const ajRows = Array.from({ length: Math.max(4, aj.length) }, (_, i) => aj[i] || { t: '', obj: '', mat: '', pos: '' });
-  const p2 = `<div class="sheet">${esqHead(r, p, 'Croquis del enterramiento y cotas · contexto funerario')}${pcroquis(r, 70, true)}
+  const p2 = `<div class="sheet">${esqHead(r, p, 'Croquis del enterramiento y cotas · contexto funerario')}${pcroquis(r, 66, true, true)}
   <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1.2mm;margin-bottom:1.6mm">
     ${pbox('Contexto', olist([['si', 'Funerario'], ['no', 'No funerario']], ctx.funerario) + '<div class="bh" style="margin-top:1.4mm">Sepultura</div>' + olist(ESQ_SEPULTURA, ctx.sepultura) + (ctx.sepOtra ? `<div class="ol sm">${esc(ctx.sepOtra)}</div>` : ''), 'margin:0')}
     ${pbox('Receptáculo funerario', olist(ESQ_RECEP, ctx.recep) + (ctx.recepOtro ? `<div class="ol sm">${esc(ctx.recepOtro)}</div>` : ''), 'margin:0')}
@@ -4521,7 +4680,7 @@ function sheetEsqueleto(r, p, o) {
     ${pbox('Sexo', olist(ESQ_SEXO, e.sexo) + (e.sexoMetodo ? `<div class="ol sm"><i>${esc(e.sexoMetodo)}</i></div>` : ''))}
     ${pbox('Margen de edad', `<div class="ol" style="min-height:4mm">${esc(e.edadAnos)}${e.edadAnos !== '' ? ' años' : ''}</div>${e.edadMetodo ? `<div class="ol"><i>${esc(e.edadMetodo)}</i></div>` : ''}<div class="ol sm"><b>Estatura:</b> ${esc(e.estatura)}${e.estatura !== '' ? ' cm' : ''}${e.estaturaMetodo ? ' (' + esc(e.estaturaMetodo) + ')' : ''}</div>`, 'margin:0')}</div>
    <div>${pbox('Grupo de edad', olist(ESQ_EDAD, e.edad), 'margin:0')}</div>
-   <div class="bx" style="margin:0"><div class="lab" style="font-size:7pt">Huesos conservados <span style="font-weight:normal">(negro = completo, gris = parcial)</span></div><div style="display:flex;gap:2mm;align-items:center">${skelSVG(e.hueso, { print: true }).replace('<svg ', '<svg style="height:54mm;flex:none" ')}<div class="k2">${esc(boneSumText(r)).replace(/ · /g, '<br>')}<br><b>${esc(boneClass(r))}</b></div></div></div></div>
+   <div class="bx" style="margin:0"><div class="lab" style="font-size:7pt">Huesos conservados <span style="font-weight:normal">(negro = completo, gris = parcial)</span></div><div style="display:flex;gap:2mm;align-items:center">${skelSVG(e.hueso, { print: true }).replace('<svg ', '<svg style="height:48mm;flex:none" ')}<div class="k2">${esc(boneSumText(r)).replace(/ · /g, '<br>')}<br><b>${esc(boneClass(r))}</b></div></div></div></div>
   <div class="bx" style="min-height:9mm"><div class="r" style="margin:0"><b class="lab">Estado de conservación</b><span class="ol" style="margin-left:3mm">Superficie (0–5): <b>${esc(e.superf)}</b> · Fragmentación: ${ESQ_FRAGM.map(([k, l]) => cb(e.fragm === k) + l).join(' ')}</span></div><div class="txt" style="margin-top:.8mm">${esc(r.conservacion)}</div></div>
   <div style="display:grid;grid-template-columns:74mm 1fr;gap:1.2mm;margin-bottom:1.6mm">
     ${pbox('Cráneo', cra, 'margin:0')}
@@ -4529,8 +4688,8 @@ function sheetEsqueleto(r, p, o) {
   <div class="bx"><div class="bh">Esqueleto postcraneal</div><div class="ol" style="margin-bottom:1.2mm"><b>Aspecto general:</b> ${cb(e.aspecto === 'gra')}Huesos gráciles ${cb(e.aspecto === 'rob')}Huesos robustos &nbsp; <b>Inserciones musculares:</b> ${cb(e.inserciones === 'm')}Marcadas ${cb(e.inserciones === 'n')}No marcadas &nbsp; <b>Longitud in situ:</b> ${esc(e.longitud)}${e.longitud !== '' ? ' cm' : ''}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:2mm">${medPrint(r, ESQ_MEDIDAS.slice(0, 3))}${medPrint(r, ESQ_MEDIDAS.slice(3))}</div></div>
   <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:1.2mm;margin-bottom:1.6mm">${pbox('Coxal', cox, 'margin:0')}${pbox('Columna vertebral · osteofitos (0–4)', osteo, 'margin:0')}</div>
-  <div class="bx nb"><div class="bh">Observaciones antropológicas y paleopatológicas</div><div class="k2" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 3mm">${patx}</div><div class="txt" style="min-height:12mm;margin-top:1mm">${esc(e.patDesc)}${e.obs ? '\n' + esc(e.obs) : ''}</div></div></div>`;
-  return p1 + p2 + p3 + pannex(r);
+  <div class="bx nb grow"><div class="bh">Observaciones antropológicas y paleopatológicas</div><div class="k2" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 3mm">${patx}</div><div class="txt" style="min-height:9mm;margin-top:1mm">${esc(e.patDesc)}${e.obs ? '\n' + esc(e.obs) : ''}</div></div></div>`;
+  return p1 + p2 + p3 + (o.annex === false ? '' : pannex(r));
 }
 const esqCsv = r => {
   if (r.type !== 'esqueleto') return ['', '', '', '', '', '', ''];
@@ -5125,7 +5284,71 @@ const ACT = {
     if (!ok) return; removeRecord(p, r, true); touch(); S.rid = null; go('list'); toast('Ficha eliminada');
   },
   async printrec() { const r = CUR(); await flush(); if (r.type === 'muraria' || r.type === 'esqueleto') return printRecords([r], {}); const pl = await askPlates(); if (pl === null) return; printRecords([r], { plates: pl }); },
-  async printsel() { const p = P(); const rs = p.records.filter(r => S.sel.has(r.id)); const pl = rs.some(r => r.type === 'estrato' || r.type === 'estructura') ? await askPlates() : false; if (pl === null) return; printRecords(rs, { plates: pl }); },
+  printsel() { ACT.printfichas({ dataset: { mode: 'sel' } }); },
+  // Diálogo «Imprimir fichas»: todas, un intervalo de UE, una serie, las filtradas o las seleccionadas, en orden de UE.
+  async printfichas(el) {
+    const p = P(); await flush();
+    const sel = p.records.filter(r => S.sel.has(r.id)); const filt = filteredRecs();
+    const hasFilt = !!(S.f.tipo || S.f.estado || S.f.hecho || S.f.fase || S.f.dat || S.f.zona || S.q.trim());
+    let mode0 = (el && el.dataset && el.dataset.mode) || 'all'; if (mode0 === 'sel' && !sel.length) mode0 = 'all';
+    const zs = zonas(p);
+    const radio = (v, l) => `<label class="chk"><input type="radio" name="pf_mode" value="${v}" ${v === mode0 ? 'checked' : ''}><span>${l}</span></label>`;
+    const TYPES = [['estrato', 'Estratos y cortes'], ['estructura', 'Estructuras'], ['esqueleto', 'Esqueletos'], ['muraria', 'Catas murarias']];
+    const body = `<div class="g" style="gap:14px">
+      <div class="fld"><span class="lb">Qué fichas</span><div class="g" style="gap:8px;margin-top:4px">
+        ${radio('all', `Todas las fichas del proyecto (${p.records.length})`)}
+        ${radio('range', 'Un intervalo de UE')}
+        <div class="row" style="gap:8px;margin-left:28px;align-items:center;flex-wrap:wrap"><input type="text" id="pf_from" inputmode="numeric" placeholder="desde" style="width:110px" aria-label="Desde la UE"><span>a</span><input type="text" id="pf_to" inputmode="numeric" placeholder="hasta" style="width:110px" aria-label="Hasta la UE">${zs.map((z, k) => `<button type="button" class="btn s" data-pfz="${k}" title="Rellenar con el intervalo de esta zona">${esc(z.n)}</button>`).join('')}</div>
+        ${radio('serie', 'Una serie de UE')}
+        <div style="margin-left:28px"><input type="text" id="pf_serie" placeholder="Por ejemplo: 3, 7, 12-15, 10.004" style="width:100%" aria-label="Serie de UE"><span class="hint">Números o intervalos separados por comas, en cualquier orden: se imprimen siempre en orden de UE.</span></div>
+        ${hasFilt ? radio('filt', `Las fichas de la lista con los filtros y la búsqueda actuales (${filt.length})`) : ''}
+        ${sel.length ? radio('sel', `Las fichas seleccionadas en la lista (${sel.length})`) : ''}
+      </div></div>
+      <div class="fld"><span class="lb">Tipos de ficha</span><div class="row" style="gap:6px 16px;flex-wrap:wrap;margin-top:4px">${TYPES.map(([k, l]) => `<label class="chk"><input type="checkbox" data-pft="${k}" checked><span>${l}</span></label>`).join('')}</div><span class="hint">Las catas murarias tienen su propia numeración: salen con «Todas», con los filtros o con la selección, no con intervalos ni series de UE.</span></div>
+      <div class="fld"><span class="lb">Incluir</span><div class="row" style="gap:6px 16px;flex-wrap:wrap;margin-top:4px"><label class="chk"><input type="checkbox" id="pf_cover" checked><span>Portada con índice de fichas y páginas</span></label><label class="chk"><input type="checkbox" id="pf_annex" checked><span>Anexo fotográfico</span></label><label class="chk"><input type="checkbox" id="pf_plates"><span>Láminas de referencia (estratos y estructuras)</span></label></div></div>
+      <div class="banner info" id="pf_sum" style="margin:0;display:block"></div>
+      <p class="note" style="margin:0;font-size:12.5px">Se abrirá el diálogo de impresión: elija <b>Guardar como PDF</b> (en el iPad, compartir → <b>Guardar en Archivos</b>). <a href="guia.html#imprimir" target="_blank" rel="noopener">Más información en la guía</a>.</p></div>`;
+    const pick = box => {
+      const mode = (box.querySelector('[name="pf_mode"]:checked') || {}).value || 'all';
+      const types = new Set($$('[data-pft]', box).filter(x => x.checked).map(x => x.dataset.pft)); const ok = r => types.has(r.type);
+      let recs = [], desc = 'todas las fichas', missing = [], tag = '';
+      if (mode === 'all') recs = p.records.filter(ok);
+      else if (mode === 'filt') { recs = filt.filter(ok); desc = 'fichas filtradas en la lista'; tag = 'seleccion'; }
+      else if (mode === 'sel') { recs = sel.filter(ok); desc = 'fichas seleccionadas'; tag = 'seleccion'; }
+      else if (mode === 'range') {
+        const a = ueNumIn($('#pf_from', box).value), b = ueNumIn($('#pf_to', box).value);
+        if (a > 0 && b > 0) { const lo = Math.min(a, b), hi = Math.max(a, b); recs = p.records.filter(r => r.type !== 'muraria' && r.ue >= lo && r.ue <= hi && ok(r)); desc = `UE ${fu(lo, p)} a ${fu(hi, p)}`; tag = `UE${lo}-${hi}`; }
+      } else if (mode === 'serie') {
+        const nums = [...new Set(parseUEs($('#pf_serie', box).value))].sort(numAsc); const set = new Set(nums);
+        recs = p.records.filter(r => r.type !== 'muraria' && set.has(r.ue) && ok(r));
+        const have = new Set(p.records.filter(r => r.type !== 'muraria').map(r => r.ue)); missing = nums.filter(n => !have.has(n));
+        desc = 'UE ' + nums.slice(0, 12).map(n => fu(n, p)).join(', ') + (nums.length > 12 ? '…' : ''); tag = 'serie';
+      }
+      return { mode, recs, missing, o: { cover: $('#pf_cover', box).checked, annex: $('#pf_annex', box).checked, plates: $('#pf_plates', box).checked, desc, fileTag: tag } };
+    };
+    const summary = box => {
+      const { mode, recs, missing, o } = pick(box);
+      const pages = recs.reduce((a, r) => a + estimateSheets(r, o), 0) + (o.cover && recs.length > 1 ? coverPages(recs.length) : 0);
+      let t = recs.length ? `Se imprimirán <b>${recs.length} ficha${recs.length > 1 ? 's' : ''}</b> en orden de UE${recs.some(r => r.type === 'muraria') ? ' (las catas murarias, al final)' : ''}: unas <b>${pages} página${pages > 1 ? 's' : ''}</b>.` : (mode === 'range' ? 'Escriba la primera y la última UE del intervalo.' : mode === 'serie' ? 'Escriba los números de las UE.' : 'No hay fichas con esta selección.');
+      if (missing.length) t += `<br>No hay ficha de: ${missing.slice(0, 15).map(n => 'UE ' + fu(n, p)).join(', ')}${missing.length > 15 ? '…' : ''}.`;
+      if (recs.length > 150) t += '<br><b>Son muchas fichas para una sola impresión.</b> En el iPad conviene imprimir por intervalos (por ejemplo, de 100 en 100).';
+      $('#pf_sum', box).innerHTML = t;
+    };
+    openModal({
+      title: 'Imprimir fichas (PDF)', cls: 'wide', body,
+      actions: [{ label: 'Cancelar', fn: () => { } }, { label: 'Imprimir / guardar PDF', cls: 'p', fn: root => { const { recs, o } = pick($('.modal', root)); if (!recs.length) { toast('No hay fichas que imprimir con esa selección.', 'err'); return false; } printRecords(recs, o); } }],
+      onOpen: root => {
+        // Los oyentes van en .modal, que se crea de nuevo en cada apertura (#modal-root es permanente).
+        const box = $('.modal', root); const upd = () => summary(box);
+        box.addEventListener('input', upd); box.addEventListener('change', upd);
+        const setMode = v => { const r = box.querySelector(`[name="pf_mode"][value="${v}"]`); if (r) r.checked = true; };
+        ['#pf_from', '#pf_to'].forEach(id => $(id, box).addEventListener('focus', () => { setMode('range'); upd(); }));
+        $('#pf_serie', box).addEventListener('focus', () => { setMode('serie'); upd(); });
+        $$('[data-pfz]', box).forEach(b => b.addEventListener('click', () => { const z = zs[+b.dataset.pfz]; $('#pf_from', box).value = fu(z.d, p); $('#pf_to', box).value = fu(z.h, p); setMode('range'); upd(); }));
+        upd();
+      }
+    });
+  },
   printbook() { printBook(); },
   sort(el) { const k = el.dataset.k; if (!k) return; if (S.f.sort === k) S.f.dir *= -1; else { S.f.sort = k; S.f.dir = 1; } renderView(); },
   ftipo(el) { S.f.tipo = el.dataset.v; renderView(); },
@@ -5303,7 +5526,7 @@ const ACT = {
 };
 Object.assign(ACT, ESQ_ACT);
 let lastCreate = 0;
-const APP_VERSION = '3.2';
+const APP_VERSION = '3.3';
 function createRec(type, ue, zi) {
   const now = Date.now(); if (now - lastCreate < 600) return; lastCreate = now; // un doble toque no crea dos fichas
   const p = P();
