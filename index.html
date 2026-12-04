@@ -4418,7 +4418,7 @@ function sheetEstrato(r, p, o) {
   <div class="bx"><div class="lab" style="text-align:center;margin-bottom:1mm">Materiales recuperados en el estrato</div><div class="scale"><b>Volumen de material</b>${VOL.map(([v, l, d]) => `<span>${cb(String(r.volumen) === v)}${v}. ${l}${d ? ' (' + d + ')' : ''}</span>`).join('')}</div></div>
   <div class="bx">${matsPrint(r)}</div>
   <div class="bx nb"><div class="lab">Comentario</div><div class="txt" style="min-height:10mm">${esc(r.comentario)}</div></div>
-  ${o.plates ? `<div class="bx"><div class="pl"><img src="${PLATES.pautasFina}" style="width:66%"><img src="${PLATES.pautasGruesa}" style="width:31%"></div></div>` : ''}</div>`;
+  ${o.plates ? `<div class="bx"><img src="${PLATES.pautasFraccion}" alt="Pautas de identificación de la fracción fina y de caracterización de la fracción gruesa" style="display:block;width:100%;height:auto"></div>` : ''}</div>`;
   return p1 + p2 + (o.annex === false ? '' : pannex(r));
 }
 function fabricaPrint(r) {
@@ -5285,7 +5285,7 @@ const ACT = {
   matotadd() { const r = CUR(); r.matsOtras.push(''); touch(r); refreshEditor(); },
   matotdel(el) { const r = CUR(); r.matsOtras.splice(+el.dataset.i, 1); touch(r); refreshEditor(); },
   plates(el) {
-    const k = el.dataset.k; const sets = k === 'esqueleto' ? [['Desgaste dental', 'desgaste'], ['Medidas de huesos largos', 'medidas'], ['Coxal y columna vertebral', 'coxcol']] : k === 'pautas' ? [['Fracción fina: pautas de identificación', 'pautasFina'], ['Fracción gruesa: esfericidad y redondez', 'pautasGruesa']] : [['Estructuras en ladrillo', 'ladrillo'], ['Estructuras en piedra', 'piedra'], ['Labra', 'labra'], ['Estructuras encofradas', 'encofrada'], ['Tipos de tapia', 'tapias'], ['Pavimentos', 'pavimentos']];
+    const k = el.dataset.k; const sets = k === 'esqueleto' ? [['Desgaste dental', 'desgaste'], ['Medidas de huesos largos', 'medidas'], ['Coxal y columna vertebral', 'coxcol']] : k === 'pautas' ? [['Fracción fina (pautas de identificación) y fracción gruesa (esfericidad y redondez)', 'pautasFraccion']] : [['Estructuras en ladrillo', 'ladrillo'], ['Estructuras en piedra', 'piedra'], ['Labra', 'labra'], ['Estructuras encofradas', 'encofrada'], ['Tipos de tapia', 'tapias'], ['Pavimentos', 'pavimentos']];
     openModal({ title: k === 'pautas' ? 'Pautas de identificación' : 'Láminas de referencia', cls: 'wide', body: `<div class="g" style="gap:22px">${sets.map(([t, id]) => `<div><div class="subt">${t}</div><img class="plate" src="${PLATES[id]}" alt="${esc(t)}"></div>`).join('')}<p class="note" style="margin:0">Láminas de la ficha original de ARCOIBERICA, para consulta durante el registro.</p></div>` });
   },
   prevrec() { const l = filteredRecs(); const i = l.findIndex(x => x.id === S.rid); if (l[i - 1]) { S.rid = l[i - 1].id; go('editor'); } },
@@ -5539,7 +5539,7 @@ const ACT = {
 };
 Object.assign(ACT, ESQ_ACT);
 let lastCreate = 0;
-const APP_VERSION = '3.4';
+const APP_VERSION = '3.5';
 function createRec(type, ue, zi) {
   const now = Date.now(); if (now - lastCreate < 600) return; lastCreate = now; // un doble toque no crea dos fichas
   const p = P();
