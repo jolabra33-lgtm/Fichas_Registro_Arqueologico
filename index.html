@@ -361,6 +361,20 @@ body.noscroll{overflow:hidden}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{#app,#tabbar,#modal-root,#toasts{display:none!important}}
+/* Vista de impresión (iPad): las hojas a pantalla completa; al imprimir solo sale la vista, sin la barra. */
+#printview{position:fixed;inset:0;z-index:90;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:#e9ebea}
+#printview .pv-bar{position:sticky;top:0;left:0;z-index:1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--surface);color:var(--ink);border-bottom:1px solid var(--line-2);box-shadow:var(--shadow);
+  padding:max(10px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) 10px max(14px,env(safe-area-inset-left,0px))}
+#printview .pv-tx{flex:1 1 260px;display:flex;flex-direction:column;gap:2px;min-width:0}
+#printview .pv-st{font-size:13px;color:var(--ink-2)}
+#printview .pv-bar .btn{flex-shrink:0;white-space:nowrap}
+html.pv-on body{overflow:hidden}
+@media print{
+  html.pv-on,html.pv-on body{height:auto!important;overflow:visible!important;background:#fff!important;margin:0!important;padding:0!important}
+  html.pv-on body>*:not(#printview),html.pv-on body::before{display:none!important}
+  html.pv-on #printview{position:static!important;overflow:visible!important;background:#fff!important}
+  #printview .pv-bar{display:none!important}
+}
 
 /* ---------- ficha de esqueleto ---------- */
 [hidden]{display:none!important}
@@ -4499,7 +4513,9 @@ function bookHTML(p, recs) {
 // 1) si el texto no cabe en su página, se reduce un poco la letra de los textos largos (hasta 7,2 pt);
 // 2) si aún no cabe, el final del texto más largo pasa a una hoja de continuación con la misma cabecera y pie;
 // 3) al final se numeran las hojas de cada ficha, las páginas y el índice de la portada.
-function fitSheets() {
+function fitSheets(root) {
+  // root: documento (impresión en iframe; al usarse como «load» llega un Event) o la raíz de la vista de impresión.
+  var D = root && root.querySelector ? root : document;
   // Se mide la altura que necesita el contenido (sin que los bloques «grow» rellenen el hueco) y se deja un margen
   // de 7 mm: al imprimir, los bordes de cajas y tablas tienen su grosor exacto y no el redondeado de la pantalla,
   // y la página real sale unos milímetros más alta que la medida.
@@ -4545,7 +4561,7 @@ function fitSheets() {
   function relax(s) { [].forEach.call(s.querySelectorAll('.txt'), function (x) { x.style.minHeight = '7mm'; }); }
   var longText = function (s) { return [].some.call(s.querySelectorAll('.txt'), function (x) { return x.textContent.length > 450; }); };
   function zoomFit(s, min) { var rz = (s.clientHeight - SAFE) / need(s) * .99; if (rz >= min) { [].forEach.call(s.children, function (c) { c.style.zoom = rz.toFixed(3); }); return true; } return false; }
-  for (var s = document.querySelector('.sheet.pg'); s; s = nextPg(s)) {
+  for (var s = D.querySelector('.sheet.pg'); s; s = nextPg(s)) {
     var n = 0;
     if (over(s)) relax(s);                                                   // 1) menos espacio en blanco
     if (over(s) && longText(s)) shrink(s);                                   // 2) letra algo menor, solo con textos largos
@@ -4555,7 +4571,7 @@ function fitSheets() {
     if (over(s)) zoomFit(s, .8);
     if (over(s)) s.classList.add('over');
   }
-  var ss = [].slice.call(document.querySelectorAll('.sheet.pg')), T = ss.length, recs = {};
+  var ss = [].slice.call(D.querySelectorAll('.sheet.pg')), T = ss.length, recs = {};
   ss.forEach(function (s, i) { var r = s.getAttribute('data-rec') || ''; (recs[r] = recs[r] || []).push(i); });
   var multi = Object.keys(recs).length > 1;
   ss.forEach(function (s, i) {
@@ -4563,11 +4579,61 @@ function fitSheets() {
     var h = s.querySelector('.pf-h'); if (h) h.textContent = r.length > 1 ? ' · hoja ' + k + ' de ' + r.length : '';
     var p = s.querySelector('.pf-p'); if (p) p.textContent = multi ? 'Pág. ' + (i + 1) + ' de ' + T : '';
   });
-  [].forEach.call(document.querySelectorAll('[data-idx]'), function (td) { var r = recs[td.getAttribute('data-idx')]; if (r) td.textContent = r[0] === r[r.length - 1] ? (r[0] + 1) : (r[0] + 1) + '–' + (r[r.length - 1] + 1); });
-  var tot = document.getElementById('pg-total'); if (tot) tot.textContent = T;
+  [].forEach.call(D.querySelectorAll('[data-idx]'), function (td) { var r = recs[td.getAttribute('data-idx')]; if (r) td.textContent = r[0] === r[r.length - 1] ? (r[0] + 1) : (r[0] + 1) + '–' + (r[r.length - 1] + 1); });
+  var tot = D.querySelector('#pg-total'); if (tot) tot.textContent = T;
 }
 function fullDoc(inner, title, { landscape, auto } = {}) {
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PCSS}${PCSS_ESQ}${landscape ? '@page{size:A4 landscape;margin:9mm}' : ''}</style></head><body>${auto ? `<div class="no-print-note"><span>Para guardar como PDF: pulse «Imprimir» y elija «Guardar como PDF» como destino.</span><button onclick="window.print()">Imprimir</button></div>` : ''}${inner}${inner.includes('sheet pg') ? `<script>window.addEventListener('load', ${fitSheets.toString()});<\/script>` : ''}${auto ? '<script>window.addEventListener("load",function(){setTimeout(function(){try{window.print()}catch(e){}},500)})<\/script>' : ''}</body></html>`;
+}
+/* ---- vista de impresión en la propia página (iPad / iPhone) ----
+   Safari del iPad no imprime bien un iframe: al pedir que imprima el iframe imprime la página principal
+   (que al imprimir queda en blanco) y además puede ignorar una impresión que no sale directamente de un toque.
+   Allí las hojas se muestran a pantalla completa dentro de la página (en un shadow DOM, para que los
+   estilos de la app y los de las hojas no se mezclen) y el botón «Imprimir» imprime la página principal
+   en el mismo toque. Para probarla en un ordenador: abrir la app con «?vistaimpresion» en la dirección. */
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const USE_PRINT_VIEW = IS_IOS || /[?&]vistaimpresion\b/.test(location.search);
+const PAGE_RULES = /@page\s*\{[^}]*\}/g;
+// Estilos de las hojas dentro del shadow DOM: html/body pasan a ser el anfitrión y las reglas @page
+// (que solo valen en el documento principal) se quitan de aquí y se ponen en la página.
+const shadowCSS = css => css.replace(PAGE_RULES, '').replace(/(^|[{};\s])(?:html,\s*body|body|html)(?=\s*\{)/g, '$1:host');
+function closePrintView() {
+  const v = $('#printview'); if (v) v.remove();
+  const st = $('#pv-page'); if (st) st.remove();
+  document.documentElement.classList.remove('pv-on');
+}
+async function showPrintView(inner, title, opt = {}) {
+  closePrintView();
+  const st = document.createElement('style'); st.id = 'pv-page';
+  st.textContent = [PCSS, opt.landscape ? '@page{size:A4 landscape;margin:9mm}' : '', inner].map(t => (t.match(PAGE_RULES) || []).join('')).join('');
+  document.head.appendChild(st);
+  const v = document.createElement('div'); v.id = 'printview';
+  v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', 'Vista de impresión');
+  v.innerHTML = `<div class="pv-bar"><div class="pv-tx"><b>Vista de impresión</b><span class="pv-st">Preparando las hojas…</span></div>
+    <button class="btn" data-pv="close">${ic('x', 15)}Cerrar</button><button class="btn" data-pv="html" title="Si el diálogo de impresión no se abre: descargue el archivo, ábralo desde la app Archivos y use compartir → Imprimir">${ic('download', 15)}Descargar</button><button class="btn p" data-pv="print" disabled>${ic('print', 15)}Imprimir / guardar PDF</button></div><div class="pv-host"></div>`;
+  document.body.appendChild(v); document.documentElement.classList.add('pv-on');
+  v.addEventListener('click', e => {
+    const b = e.target.closest('[data-pv]'); if (!b) return;
+    if (b.dataset.pv === 'close') closePrintView();
+    else if (b.dataset.pv === 'html') saveFile(slug(title) + '.html', fullDoc(inner, title, { ...opt, auto: true }), 'text/html');
+    else { try { window.print(); } catch (err) { toast('No se pudo abrir el diálogo de impresión. Pruebe con «Descargar».', 'err'); } } // en el mismo toque
+  });
+  const root = $('.pv-host', v).attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>:host{all:initial;display:block;-webkit-text-size-adjust:100%;text-size-adjust:100%}${shadowCSS(PCSS + PCSS_ESQ)}</style>`
+    + '<div lang="es">' + inner.replace(/<style>([\s\S]*?)<\/style>/g, (m, c) => '<style>' + shadowCSS(c) + '</style>') + '</div>'; // lang: guiones en español
+  // Etiquetas QR: los <script> del documento no se ejecutan aquí; los códigos se dibujan desde la app.
+  root.querySelectorAll('.qr-code[data-qr]').forEach(el => {
+    try { new QRCode(el, { text: el.dataset.qr, width: 110, height: 110, correctLevel: QRCode.CorrectLevel.M }); } catch (e) { el.textContent = 'QR'; }
+  });
+  // Antes de ajustar las hojas, esperar a las imágenes (como el «load» del iframe), con un máximo de 10 s.
+  const imgs = [...root.querySelectorAll('img')].filter(im => !im.complete);
+  await Promise.race([Promise.all(imgs.map(im => new Promise(r => { im.addEventListener('load', r, { once: true }); im.addEventListener('error', r, { once: true }); }))), new Promise(r => setTimeout(r, 10000))]);
+  await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
+  if (!v.isConnected) return; // se cerró mientras se preparaba
+  try { if (root.querySelector('.sheet.pg')) fitSheets(root); } catch (e) { console.warn('[impresión] ajuste de hojas:', e); }
+  const n = root.querySelectorAll('.sheet.pg').length;
+  $('.pv-st', v).textContent = (n ? `${n} página${n > 1 ? 's' : ''}. ` : '') + 'Pulse «Imprimir / guardar PDF»; para el PDF, en el diálogo: compartir → Guardar en Archivos.';
+  const pb = $('[data-pv="print"]', v); pb.disabled = false; pb.focus();
 }
 async function outputPrint(inner, title, opt = {}) {
   if (IN_ARTIFACT) {
@@ -4575,6 +4641,7 @@ async function outputPrint(inner, title, opt = {}) {
     if (ok) toast('Abra el archivo descargado e imprima: se abre el diálogo para guardar como PDF.');
     return;
   }
+  if (USE_PRINT_VIEW) { showPrintView(inner, title, opt); return; }
   const old = $('#printframe'); if (old) old.remove();
   const fr = document.createElement('iframe'); fr.id = 'printframe'; fr.setAttribute('aria-hidden', 'true');
   fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
@@ -5539,7 +5606,7 @@ const ACT = {
 };
 Object.assign(ACT, ESQ_ACT);
 let lastCreate = 0;
-const APP_VERSION = '3.5';
+const APP_VERSION = '3.6';
 function createRec(type, ue, zi) {
   const now = Date.now(); if (now - lastCreate < 600) return; lastCreate = now; // un doble toque no crea dos fichas
   const p = P();
